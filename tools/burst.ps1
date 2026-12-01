@@ -15,6 +15,7 @@ public class N4 { [DllImport("user32.dll")] public static extern bool SetProcess
 '@
 [void][N4]::SetProcessDPIAware(); $w = [N4]::GetSystemMetrics(0); $h = [N4]::GetSystemMetrics(1)
 $root = Split-Path $PSScriptRoot -Parent; $out = $root   # the exe and its data are in the top folder
+New-Item -ItemType Directory -Force (Join-Path $root 'analysis') | Out-Null   # where the images go
 if (Get-Process JadeEmpire -ErrorAction SilentlyContinue) { 'The game is already running (someone may be playing): close it first.'; exit 1 }
 $env:XBE_CAPTURE_DIR = ''; $env:XBE_VERBOSE = if ($Verbose2) { '1' } else { '' }
 $env:JADE_INPUT_SCRIPT = if ($Script) { (Resolve-Path $Script).Path } else { '' }

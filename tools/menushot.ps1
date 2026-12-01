@@ -13,6 +13,7 @@ public class N3 {
 '@
 [void][N3]::SetProcessDPIAware(); $w = [N3]::GetSystemMetrics(0); $h = [N3]::GetSystemMetrics(1)
 $root = Split-Path $PSScriptRoot -Parent; $out = $root   # the exe and its data are in the top folder
+New-Item -ItemType Directory -Force (Join-Path $root 'analysis') | Out-Null   # where the images go
 if (Get-Process JadeEmpire -ErrorAction SilentlyContinue) { 'The game is already running (someone may be playing): close it first.'; exit 1 }
 $env:XBE_CAPTURE_DIR = ''; $env:JADE_INPUT_SCRIPT = if ($Script) { (Resolve-Path $Script).Path } else { '' }
 $env:JADE_INPUT_T0 = [string][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()   # script times run on through the game's relaunches

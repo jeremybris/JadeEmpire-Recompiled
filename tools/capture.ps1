@@ -22,6 +22,7 @@ public class Native {
 }
 '@
 $root = Split-Path $PSScriptRoot -Parent
+New-Item -ItemType Directory -Force (Join-Path $root 'analysis') | Out-Null   # where the images go
 $out = $root   # the exe and its data are in the top folder
 $cap = Join-Path $out 'capture'
 if (Get-Process JadeEmpire -ErrorAction SilentlyContinue) { 'The game is already running (someone may be playing): close it first.'; exit 1 }
