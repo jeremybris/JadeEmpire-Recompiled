@@ -1,0 +1,28 @@
+# the user's own game files, and everything derived from them
+/assets
+/jade/assets/
+/jade/generated/
+/hdd/
+/saves
+
+# build output
+/jade/out/
+/compiler/
+/JadeEmpire.exe
+/JadeEmpire.dll
+/JadeEmpire.pdb
+/JadeEmpire_built.txt
+/dxcompiler.dll
+/dxil.dll
+
+# made while the game runs
+/settings.toml
+/logs/
+/shadercache/
+/capture/
+/CrashDumps/
+/textures/
+
+# test captures
+/analysis/
+*.log

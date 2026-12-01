@@ -1,0 +1,149 @@
+# Jade Empire (Xbox) - Recompiled
+
+An unofficial native Windows port of the original Xbox version of **Jade Empire**, made by statically recompiling the
+game's executable with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp).
+
+> **You need your own copy of the game.** This repository contains no game code, no game data and no executable.
+> The installer builds the port on your PC from a disc image that you provide.
+> Not affiliated with or endorsed by BioWare, Electronic Arts or Microsoft.
+
+## Status
+
+Early. It has been played by hand only through the opening of Two Rivers.
+
+| Works | Notes |
+|---|---|
+| Boot, legal screen, title, menus | Intro logo videos are skipped by default |
+| New game, character creation | |
+| 3D world, conversations, combat tutorial | |
+| Audio | |
+| Saving and loading, save thumbnails | |
+| Xbox controllers and keyboard | |
+| Widescreen | 3D view widened, HUD and menus keep their shape |
+
+Everything past the first area is untested. Expect bugs; see [Known issues](#known-issues).
+
+## Requirements
+
+- Windows 10 or 11, 64-bit, with a Direct3D 12, Direct3D 11 or Vulkan graphics card
+- About 10 GB of free disk space
+- A disc image (`.iso`) of **Jade Empire (USA, Europe) (En,Es,It)** for the original Xbox, from your own disc.
+  A full disc dump or a game-partition image both work. The installer checks that `default.xbe` has SHA-256
+  `D1621D33B8F4F5E2134DAB1B9211F1DFEA7C9216F66D31E6036057E34824052E`; other releases are refused.
+- Build tools (the installer checks for them and prints the `winget` command for any that are missing):
+  - Visual Studio 2022 Build Tools with "Desktop development with C++"
+  - LLVM / Clang
+  - CMake 3.25+, Ninja, Git, Python 3
+
+## Install
+
+1. Download or clone this repository into a folder with a **short path**, for example `C:\Games\JadeEmpire`.
+   (The build fetches libraries with Git, which fails in deeply nested folders.)
+2. Double-click `Install.bat`, or run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1 -Iso "D:\path\to\Jade Empire.iso"
+   ```
+3. Pick your disc image when asked. The installer extracts it (about 6.6 GB), verifies it, and builds the port.
+   The first build downloads SDL3, Zydis, toml++, Dear ImGui, the Vulkan headers and Microsoft's DirectX Shader
+   Compiler, and takes several minutes.
+4. Run `JadeEmpire.exe` in the same folder.
+
+Running the installer again is safe: finished steps are skipped.
+
+### What ends up in the folder
+
+| Item | What it is |
+|---|---|
+| `JadeEmpire.exe` | The game |
+| `JadeEmpire.dll`, `dxcompiler.dll`, `dxil.dll`, `compiler\` | Needed beside the exe |
+| `saves` | Your save games (a link into `hdd\E\UDATA\4d53006d`) |
+| `hdd\` | The emulated Xbox hard disk |
+| `assets` | A link to `jade\assets`, the extracted game data |
+| `settings.toml`, `logs\`, `shadercache\` | Made as the game runs |
+
+Keep these together. The two links store full paths, so after moving the folder delete `assets` and `saves` and run
+the installer again.
+
+## Controls
+
+An Xbox-style controller works as on the console. The keyboard is always available as a controller too:
+
+| Keys | Xbox control |
+|---|---|
+| W A S D | Left stick |
+| I J K L | Right stick |
+| Arrow keys | D-pad |
+| Enter / Backspace | START / BACK |
+| Space, E, Q, R | A, B, X, Y |
+| 1, 2 | White, Black |
+| Z, C | Left, right trigger |
+| F, V | Stick clicks |
+
+## Graphics settings ("Recomp" menu)
+
+Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
+
+- Display mode, resolution, vertical sync, frame rate limit
+- Aspect ratio: 4:3 (original, with side bars), Widescreen, or Stretch
+- Render scale (25% to 200%), anisotropic filtering, renderer (Direct3D 12 / 11 / Vulkan)
+- Frame rate counter, skip intro videos
+
+D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `settings.toml`.
+
+## Changes from the console game
+
+- **Quit Game** in the pause menu closes the game instead of returning to the title screen.
+- The two logo videos at start-up are skipped unless turned back on.
+- Compiled shaders are cached on disk (`shadercache\`), so a shader stutters only the first time it is ever used.
+
+## Known issues
+
+- Only the first area has been played. Later areas, mini-games and many menus are untested.
+- The game was made for 30 frames a second. It has been run at 60; higher limits are offered but unchecked for game
+  speed problems.
+- Widescreen's handling of the 2D layer is a set of heuristics tuned on the opening screens and tested on
+  Direct3D 12 and a 16:10 display only.
+- Objects are no longer skipped when hidden behind walls (a workaround for objects blinking out at a distance).
+  The cause of the original problem is not understood.
+- Controller navigation inside the Recomp menu was only tested with the keyboard.
+- The on-disk shader cache is implemented for Direct3D 12 only.
+
+If something breaks, `logs\jadeempire.log` and a description of where you were are the useful things to report.
+
+## How it works
+
+- `jade/config/game.toml` tells the recompiler where the Xbox SDK's functions and data sit inside this exact
+  executable. About 60 of the addresses, and the register conventions of the link-time-optimised Direct3D
+  functions, were worked out by hand from the disassembly; each has a comment saying how.
+- `jade/src/game/hooks.cpp` replaces a few functions of the game: GPU tile helpers that have no hardware to talk
+  to, the wait for visibility-test results, the camera's aspect ratio, quitting, and the intro videos.
+- `jade/src/common/` holds the keyboard controls and the Recomp menu.
+- `jade/sdk/` is Xbox XBE Recomp at commit `4a07436` with local changes, each marked
+  `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
+  upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
+  scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, always-passing bounding-box
+  visibility tests, empty-pattern directory listings, a verbose-log switch and a movable compiler folder.
+
+### Developer tools
+
+`tools/` also has the scripts used while making the port: `capture.ps1` (saves the game's own final image at
+chosen moments, with scripted controller input), `burst.ps1` (rapid screen grabs), `sheet.ps1` / `sheet2.ps1`
+(contact sheets), `framediff.py`, `mkscript.py`, `xbeinfo.py` and `xiso.py`. Scripted input is read from the file
+named by `JADE_INPUT_SCRIPT`; see `jade/src/common/pad_input.cpp`.
+
+## Credits
+
+- [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) by TGP482: the recompiler and runtime this is built on.
+- [Athelas](https://github.com/Shagg88/Athelas) by Shagg, whose published configs for other titles using the same
+  Direct3D library build were used as a map, and
+  [Mercenaries Recompiled](https://github.com/KraftMacAndChee/Mercenaries-Recompiled) by KraftMacAndChee, as
+  references for how such a port is put together.
+- The libraries listed in `jade/sdk/THIRD_PARTY.txt`.
+- BioWare, for the game.
+
+This port was made with Claude (Anthropic).
+
+## Licence
+
+MIT for this repository's own files; see `LICENSE`. `jade/sdk` keeps its own MIT licence. Jade Empire and its
+assets belong to their owners and are not part of this repository.

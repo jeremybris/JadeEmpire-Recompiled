@@ -1,0 +1,245 @@
+// The port's graphics settings ("Recomp"), drawn with the runtime's Dear ImGui each frame.
+//
+// It opens two ways: from the game, when "Video Settings" is chosen in the Options list (src/game/hooks.cpp sees the
+// game build that panel and calls JadeOpenRecompMenu), and with F1 anywhere. While it is open it has the controller
+// and the keyboard and the game gets neither (pad_input.cpp). Closing it after the game opened it presses B for the
+// game, which leaves the game's own Video Settings panel behind it and returns to the Options list; the "Brightness"
+// button closes it without that, for the game's brightness slider.
+// Changes apply at once; "Save" writes them to settings.toml beside the exe, where the runtime reads them at start.
+#define NOMINMAX
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+
+#include "app/app.h"
+#include "gpu/shaders.h"
+#include "imgui.h"
+
+// kept in the settings file through GameInfo::options (game_info.cpp)
+uint32_t g_jade_aspect = 0;    // 0: 4:3 as the game draws it, 1: stretched to fill the display, 2: widescreen
+extern float g_jade_camera_widen;  // src/game/hooks.cpp: what the camera setup multiplies its aspect ratio by
+bool g_jade_show_fps = false;  // frame rate in the corner
+extern bool g_jade_skip_intro;  // src/game/hooks.cpp: the two logo movies at start-up are not played
+
+namespace {
+
+std::atomic<bool> g_open_request{false};  // from the game's thread: Video Settings was chosen
+bool g_open = false;
+bool g_from_game = false;   // opened by Video Settings: closing presses B for the game
+bool g_to_brightness = false;  // closed with the Brightness button: the game's panel stays
+bool g_focus = false;       // take the focus at the next frame
+bool g_dirty = false;  // changed since the last save
+using Clock = std::chrono::steady_clock;
+std::atomic<int64_t> g_back_until{0};  // B is held for the game until this time, in Clock ticks
+constexpr auto kBackHold = std::chrono::milliseconds(150);
+
+struct Res {
+    uint32_t w, h;
+};
+constexpr Res kResolutions[] = {{1280, 720},  {1280, 800},  {1366, 768},  {1600, 900},  {1600, 1200}, {1920, 1080},
+                                {1920, 1200}, {2560, 1080}, {2560, 1440}, {2560, 1600}, {3440, 1440}, {3840, 2160}};
+
+template <class T, class U>
+bool Combo(const char* label, T& value, const U* values, const char* const* names, int count) {
+    int at = 0;
+    for (int i = 0; i < count; i++)
+        if (T(values[i]) == value) at = i;
+    bool changed = false;
+    if (ImGui::BeginCombo(label, names[at])) {
+        for (int i = 0; i < count; i++)
+            if (ImGui::Selectable(names[i], i == at) && i != at) {
+                value = T(values[i]);
+                changed = true;
+            }
+        ImGui::EndCombo();
+    }
+    return changed;
+}
+
+void Help(const char* text) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
+}
+
+void DrawMenu() {
+    app::Settings& s = app::Get();
+    ImGuiIO& io = ImGui::GetIO();
+    float scale = std::max(io.DisplaySize.y / 900.0f, 1.0f);
+    ImGui::SetNextWindowPos({io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f}, ImGuiCond_Appearing, {0.5f, 0.5f});
+    ImGui::SetNextWindowSize({520 * scale, 0}, ImGuiCond_Always);
+    if (g_focus) ImGui::SetNextWindowFocus();
+    ImGui::Begin("Recomp - Graphics", &g_open,
+                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings);
+    if (g_focus) ImGui::SetKeyboardFocusHere();  // the first setting, so a controller or the arrow keys start there
+    g_focus = false;
+    ImGui::SetWindowFontScale(scale);
+    ImGui::PushItemWidth(260 * scale);
+    bool display = false, changed = false;
+
+    ImGui::SeparatorText("Display");
+    {
+        static const app::DisplayMode values[] = {app::DisplayMode::Borderless, app::DisplayMode::Fullscreen,
+                                                  app::DisplayMode::Windowed};
+        static const char* const names[] = {"Borderless window", "Exclusive full screen", "Window"};
+        display |= Combo("Mode", s.display_mode, values, names, 3);
+    }
+    {
+        app::Mode desk = app::Desktop();
+        char current[48];
+        if (s.width && s.height) std::snprintf(current, sizeof(current), "%u x %u", s.width, s.height);
+        else std::snprintf(current, sizeof(current), "Desktop (%u x %u)", desk.width, desk.height);
+        if (ImGui::BeginCombo("Resolution", current)) {
+            if (ImGui::Selectable("Desktop", !s.width) && s.width) {
+                s.width = s.height = 0;
+                display = true;
+            }
+            for (const Res& r : kResolutions) {
+                if (r.w > desk.width || r.h > desk.height) continue;
+                char name[32];
+                std::snprintf(name, sizeof(name), "%u x %u", r.w, r.h);
+                bool selected = s.width == r.w && s.height == r.h;
+                if (ImGui::Selectable(name, selected) && !selected) {
+                    s.width = r.w;
+                    s.height = r.h;
+                    display = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        Help("The size of the window or of the full screen mode.\nA borderless window always uses the desktop size.");
+    }
+    {
+        static const uint32_t values[] = {0, 2, 1};
+        static const char* const names[] = {"4:3 (original)", "Widescreen", "Stretch to fill"};
+        if (Combo("Aspect ratio", g_jade_aspect, values, names, 3)) {
+            app::g_frame_aspect = g_jade_aspect ? -1.0f : 0.0f;
+            changed = true;
+        }
+        Help("The game draws a 4:3 picture.\n4:3 shows it undistorted, with bars at the sides of a wider screen.\n"
+             "Widescreen fills the screen with a wider 3D view; the HUD and menus keep their shape.\n"
+             "Stretch fills the screen and makes everything wider.");
+    }
+    changed |= ImGui::Checkbox("Vertical sync", &s.vsync);
+    {
+        static const uint32_t values[] = {30, 60, app::kFpsCapRefresh, 120, 144, 0};
+        static const char* const names[] = {"30", "60", "Monitor refresh rate", "120", "144", "Unlimited"};
+        changed |= Combo("Frame rate limit", s.fps_cap, values, names, 6);
+        Help("The game was made for 30 frames a second on the console.\n"
+             "Higher limits have not been checked for game speed problems.");
+    }
+
+    ImGui::SeparatorText("Quality");
+    {
+        int percent = int(s.render_percent);
+        if (ImGui::SliderInt("Render scale", &percent, 25, 200, "%d%%")) {
+            s.render_percent = uint32_t(std::clamp(percent, 25, 200));
+            changed = true;
+        }
+        Help("Rendering height as a share of the output height.\n"
+             "Below 100% is faster and softer, above 100% is supersampling.");
+    }
+    {
+        static const uint32_t values[] = {0, 2, 4, 8, 16};
+        static const char* const names[] = {"As the game asks", "2x", "4x", "8x", "16x"};
+        changed |= Combo("Anisotropic filtering", s.aniso, values, names, 5);
+    }
+    {
+        static const app::Renderer values[] = {app::Renderer::D3D12, app::Renderer::D3D11, app::Renderer::Vulkan};
+        static const char* const names[] = {"Direct3D 12", "Direct3D 11", "Vulkan"};
+        changed |= Combo("Renderer", s.renderer, values, names, 3);
+        Help("Switches while the game runs. One that fails to start falls back to another.");
+    }
+
+    ImGui::SeparatorText("Other");
+    changed |= ImGui::Checkbox("Show frame rate", &g_jade_show_fps);
+    changed |= ImGui::Checkbox("Skip intro videos", &g_jade_skip_intro);
+    Help("The two logo movies when the game starts. Takes effect at the next start.");
+
+    ImGui::PopItemWidth();
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (display) app::ApplyDisplay();
+    g_dirty |= display || changed;
+    ImGui::BeginDisabled(!g_dirty);
+    if (ImGui::Button("Save", {120 * scale, 0})) {
+        app::Save();
+        g_dirty = false;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Close", {120 * scale, 0})) g_open = false;
+    if (g_from_game) {
+        ImGui::SameLine();
+        if (ImGui::Button("Brightness", {120 * scale, 0})) {
+            g_to_brightness = true;
+            g_open = false;
+        }
+        if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetTooltip("The game's own Video Settings panel.");
+    }
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", g_dirty ? "Not saved."
+                                     : "D-pad or arrows move, A or Space selects, B or Esc closes.\nF1 opens this anywhere.");
+    ImGui::PopStyleColor();
+    // B or Esc closes the window once no list is open to take it
+    bool cancel = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    if (cancel && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) g_open = false;
+    ImGui::End();
+}
+
+}  // namespace
+
+// the menu is up, or about to be: the game gets no input
+bool JadeMenuOpen() { return g_open || g_open_request.load(); }
+
+// the game's thread: its Video Settings panel was built
+void JadeOpenRecompMenu() { g_open_request = true; }
+
+// pad_input.cpp: B is pressed for the game, to leave its Video Settings panel after the menu closed
+bool JadeMenuBackHeld() { return Clock::now().time_since_epoch().count() < g_back_until.load(); }
+
+// GameInfo::init: after the settings load
+void JadeApplySettings() { app::g_frame_aspect = g_jade_aspect ? -1.0f : 0.0f; }
+
+// GameInfo::message: window thread, every message
+bool JadeMenuMessage(void*, uint32_t msg, uintptr_t wp, intptr_t, intptr_t*) {
+    if (msg == WM_KEYDOWN && wp == VK_F1) {
+        g_open = !g_open;
+        g_focus = g_open;
+    }
+    return false;
+}
+
+// GameInfo::ui: inside the ImGui frame
+void JadeMenuUi(double fps) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.MouseDrawCursor = g_open;
+    // widescreen: the camera's 4:3 aspect times how much wider than 4:3 the window is
+    float shape = io.DisplaySize.y > 0 ? io.DisplaySize.x / io.DisplaySize.y : 4.0f / 3.0f;
+    g_jade_camera_widen = g_jade_aspect == 2 ? std::max(shape / (4.0f / 3.0f), 1.0f) : 1.0f;
+    gpu::g_squeeze_2d = g_jade_camera_widen;  // and the HUD, text and menus keep their shape
+    if (g_jade_show_fps) {
+        float scale = std::max(io.DisplaySize.y / 900.0f, 1.0f);
+        ImGui::SetNextWindowPos({8 * scale, 8 * scale});
+        ImGui::SetNextWindowBgAlpha(0.45f);
+        ImGui::Begin("##fps", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+        ImGui::SetWindowFontScale(scale);
+        ImGui::Text("%.0f fps", fps);
+        ImGui::End();
+    }
+    if (g_open_request.exchange(false)) {
+        g_open = g_from_game = g_focus = true;
+        g_to_brightness = false;
+    }
+    bool was_open = g_open;
+    if (g_open) DrawMenu();
+    if (was_open && !g_open) {
+        if (g_from_game && !g_to_brightness) g_back_until = (Clock::now() + kBackHold).time_since_epoch().count();
+        g_from_game = g_to_brightness = false;
+    }
+}

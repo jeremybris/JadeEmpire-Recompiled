@@ -1,0 +1,383 @@
+diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
+--- up/cmake/XbeRecomp.cmake	2026-12-01 18:46:24.457742500 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-01 18:47:42.293528500 -0500
+@@ -40,7 +40,10 @@
+ # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
+ # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
+ # headers the generated code includes
+-set(XBE_COMPILER_DIR ${CMAKE_BINARY_DIR}/compiler)
++# local change (Jade Empire port): the game project may place the compiler folder itself, beside where it puts the exe
++if(NOT XBE_COMPILER_DIR)
++    set(XBE_COMPILER_DIR ${CMAKE_BINARY_DIR}/compiler)
++endif()
+ get_filename_component(XBE_LLVM_BIN ${CMAKE_CXX_COMPILER} DIRECTORY)
+ file(GLOB XBE_GAME_CONFIGS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/config/*.toml)
+ set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
+diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
+--- up/runtime/app/app.h	2026-12-01 18:46:24.459741200 -0500
++++ sdk/runtime/app/app.h	2026-12-01 18:47:42.345525700 -0500
+@@ -53,6 +53,14 @@
+ float RenderScale(uint32_t guest_height);
+ // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
+ bool Widescreen();
++// local change (Jade Empire port): the shape the finished frame is shown in, for a w by h output. g_frame_aspect 0
++// keeps the console's (16:9 when Widescreen(), else 4:3), below 0 fills the output, above 0 is that width / height.
++inline float g_frame_aspect = 0;
++inline float FrameAspect(float w, float h) {
++    if (g_frame_aspect < 0 && h > 0) return w / h;
++    if (g_frame_aspect > 0) return g_frame_aspect;
++    return Widescreen() ? 16.0f / 9.0f : 4.0f / 3.0f;
++}
+ 
+ std::filesystem::path ExeDir();
+ // the game in assets (game_files.cpp): its folder and this executable's xbe, from the extracted files or a disc
+@@ -110,6 +118,9 @@
+     void (*rumble)(int port, uint16_t& left, uint16_t& right);
+     // xbe file name, SHA-1: other releases the executable runs, each from its own [xbe] named config
+     std::vector<std::pair<const char*, const char*>> releases;
++    // local change (Jade Empire port): what the console reports and the frame is shown as. -1 follows the display
++    // (16:9 on one 3:2 or wider), 0 is always 4:3, 1 always 16:9. For a game that draws 4:3 whatever it is told.
++    int widescreen = -1;
+ };
+ extern const GameInfo kGame;
+ 
+diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
+--- up/runtime/app/settings.cpp	2026-12-01 18:46:24.462732400 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-01 18:47:42.352567200 -0500
+@@ -5,6 +5,7 @@
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
++#include <cstdlib>
+ #include <windows.h>
+ 
+ #include <algorithm>
+@@ -170,6 +171,13 @@
+ 
+ // asked per frame and per HUD quad: CachedOutput costs a monitor lookup, the registry only on a change
+ bool Widescreen() {
++    // local change (Jade Empire port): the game's own choice (GameInfo::widescreen), which XBE_WIDESCREEN=0 or 1
++    // overrides for a test, comes before the display's shape
++    static const int forced = [] {
++        const char* v = std::getenv("XBE_WIDESCREEN");
++        return v && *v ? (*v != '0' ? 1 : 0) : kGame.widescreen;
++    }();
++    if (forced >= 0) return forced != 0;
+     Mode m = CachedOutput();
+     return m.width * 2 >= m.height * 3;  // 3:2 or wider
+ }
+diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
+--- up/runtime/core/log.cpp	2026-12-01 18:46:24.468404500 -0500
++++ sdk/runtime/core/log.cpp	2026-12-01 18:47:42.361725900 -0500
+@@ -52,7 +52,12 @@
+ const std::string& Path() { return g_path; }
+ 
+ void Write(Level lv, const char* fmt, ...) {
+-    if (!kVerbose && lv < Level::Error) return;
++    // local change (Jade Empire port): XBE_VERBOSE=1 lets info and warning lines through in a release build
++    static const bool env_verbose = [] {
++        const char* v = std::getenv("XBE_VERBOSE");
++        return v && *v && *v != '0';
++    }();
++    if (!kVerbose && !env_verbose && lv < Level::Error) return;
+     char msg[4096];
+     va_list ap;
+     va_start(ap, fmt);
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
+--- up/runtime/gpu/backend_common.cpp	2026-12-01 18:46:24.476503200 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-01 18:47:42.370614400 -0500
+@@ -406,6 +406,17 @@
+     if (k.zen) {
+         k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
+         k.zfunc = SimpleState(s, kMZFunc);
++        // local change (Jade Empire port): the game tests each placed object's bounding box (36 vertices, no colour
++        // or depth writes, pixels counted) and fades the object out while the count is 0. Here the School Gate's box
++        // came back 0 for about 0.4 s at a time while the gate was in plain view from a distance, and it blinked out
++        // though still drawn. Why the box is hidden here and was not on the console is not known: it is behind
++        // something by far more than a depth step. So these boxes always pass the depth test, the game takes every
++        // such object as visible and draws it, and depth testing hides what really is behind something. Other
++        // counted draws (anything that is not a 36 vertex box) are tested as the game set them.
++        constexpr uint32_t kBoxVertices = 36, kAlways = 0x207;
++        bool counted = SimpleState(s, kMCountEnable) != 0 && SimpleState(s, kMColorWriteEnable) == 0 && !k.zwrite;
++        bool box = a.topology == Topology::Triangles && (a.vertex_count == kBoxVertices || a.index_count == kBoxVertices);
++        if (counted && box) k.zfunc = kAlways;
+     }
+     k.sten = s.rs[kRsStencilEnable] != 0;
+     if (k.sten) {
+@@ -446,6 +457,22 @@
+ void FillSurfaceConstants(const State& s, GuestExtent size, DrawConstants& c) {
+     c.surf[0] = float(size.w);
+     c.surf[1] = float(size.h);
++    // local change (Jade Empire port): the 2D squeeze and the draw's class for it, see g_squeeze_2d in shaders.h
++    c.ext[0] = g_squeeze_2d;
++    c.ext[1] = 0;
++    if (g_squeeze_2d > 1) {
++        constexpr uint32_t kTextureFormat = 12, kFormatShift = 8, kLinearFirst = 0x10, kLinearLast = 0x41;
++        uint32_t tex = s.textures[0];
++        uint32_t format = tex ? (kernel::R32(tex + kTextureFormat) >> kFormatShift) & 0xFF : 0;
++        bool linear = format >= kLinearFirst && format <= kLinearLast;
++        // a texture of 16 x 16 texels or less counts as a solid fill: cinematic bars (16 x 16), fades and dimming
++        // (4 x 4) are drawn so. Small icons fall under it too, which only matters for one touching a side edge.
++        constexpr uint32_t kWidthShift = 20, kHeightShift = 24, kLog2Mask = 0xF, kFillLog2 = 4;
++        uint32_t word = tex ? kernel::R32(tex + kTextureFormat) : 0;
++        bool fill = ((word >> kWidthShift) & kLog2Mask) <= kFillLog2 && ((word >> kHeightShift) & kLog2Mask) <= kFillLog2;
++        if (s.viewport.w > 0 && s.viewport.w < float(size.w)) c.ext[1] = 2;
++        else if (tex && !linear && !fill) c.ext[1] = 1;
++    }
+     c.surf[2] = 1.0f / s.zscale;
+     Color(s.rs[kRsFogColor], c.fog_color);
+     c.misc[0] = float(SimpleState(s, kMAlphaRef) & 0xFF);
+@@ -691,10 +718,25 @@
+     LONG y0 = LONG(s.viewport.y * sc);
+     LONG x1 = LONG((s.viewport.x + s.viewport.w) * sc);
+     LONG y1 = LONG((s.viewport.y + s.viewport.h) * sc);
++    // local change (Jade Empire port): a viewport narrower than the target moves with its draws, see g_squeeze_2d
++    if (g_squeeze_2d > 1 && s.viewport.w > 0 && s.viewport.w < float(gw)) {
++        float mid = gw * 0.5f;
++        x0 = LONG((mid + (s.viewport.x - mid) / g_squeeze_2d) * sc);
++        x1 = LONG((mid + (s.viewport.x + s.viewport.w - mid) / g_squeeze_2d) * sc + 0.5f);
++    }
+     if (s.scissor_count) {
+-        x0 = std::max(x0, LONG(s.scissors[0] * sc));
++        float sx0 = float(s.scissors[0]), sx1 = float(s.scissors[2]);
++        // local change (Jade Empire port): a scissor rectangle belongs to the 2D layer (the game clips the floating
++        // button prompt over an object with one), so it moves towards the centre line with what it clips. A side on
++        // the target's edge stays there, as full width quads' sides do. See g_squeeze_2d.
++        if (g_squeeze_2d > 1) {
++            float mid = gw * 0.5f;
++            if (sx0 > 1) sx0 = mid + (sx0 - mid) / g_squeeze_2d;
++            if (sx1 < float(gw) - 1) sx1 = mid + (sx1 - mid) / g_squeeze_2d;
++        }
++        x0 = std::max(x0, LONG(std::floor(sx0 * sc)));
+         y0 = std::max(y0, LONG(s.scissors[1] * sc));
+-        x1 = std::min(x1, LONG(s.scissors[2] * sc));
++        x1 = std::min(x1, LONG(std::ceil(sx1 * sc)));
+         y1 = std::min(y1, LONG(s.scissors[3] * sc));
+     }
+     return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
+--- up/runtime/gpu/d3d11.cpp	2026-12-01 18:46:24.478504100 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-01 18:47:42.365856200 -0500
+@@ -1848,10 +1848,9 @@
+ 
+ void D3D11Backend::BlitFrame(Target& t) {
+     // 16:9 when the console reports a widescreen display, else 4:3
+-    bool wide = app::Widescreen();
+-    float aspect = wide ? 16.0f / 9.0f : 4.0f / 3.0f;
+     float w = float(bb_w_);
+     float h = float(bb_h_);
++    float aspect = app::FrameAspect(w, h);  // local change (Jade Empire port): was 16:9 or 4:3 by Widescreen()
+     float vw = std::min(w, h * aspect);
+     float vh = vw / aspect;
+     float uv[4] = {0, 0, 1, 1};
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
+--- up/runtime/gpu/d3d12.cpp	2026-12-01 18:46:24.479507400 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-01 18:47:42.382224800 -0500
+@@ -1129,6 +1129,49 @@
+     DrawFullScreen(EnsureBlitPipeline(o.rtv, o.over), cb.gpu, slot, si);
+ }
+ 
++// local change (Jade Empire port): compiled shaders are kept in shadercache\ beside the exe, one file per source hash,
++// so a shader is compiled from HLSL once ever instead of once a run. Compiling is what stalls a frame the first time
++// something new is drawn. The salt goes into the file name: change it when the compile flags change.
++namespace {
++constexpr uint64_t kShaderCacheSalt = 0x4A61646552656331ull;
++
++std::filesystem::path ShaderCacheFile(uint64_t hash) {
++    char name[40];
++    std::snprintf(name, sizeof(name), "%016llX.cso", static_cast<unsigned long long>(hash ^ kShaderCacheSalt));
++    return app::ExeDir() / "shadercache" / name;
++}
++
++ComPtr<ID3DBlob> LoadCachedShader(uint64_t hash) {
++    ComPtr<ID3DBlob> blob;
++    FILE* f = _wfopen(ShaderCacheFile(hash).c_str(), L"rb");
++    if (!f) return blob;
++    std::fseek(f, 0, SEEK_END);
++    long size = std::ftell(f);
++    std::fseek(f, 0, SEEK_SET);
++    // DXBC starts with its tag; anything else is a file cut short by a crash
++    if (size > 4 && SUCCEEDED(D3DCreateBlob(size_t(size), &blob))) {
++        bool ok = std::fread(blob->GetBufferPointer(), 1, size_t(size), f) == size_t(size) &&
++                  std::memcmp(blob->GetBufferPointer(), "DXBC", 4) == 0;
++        if (!ok) blob.Reset();
++    }
++    std::fclose(f);
++    return blob;
++}
++
++void StoreCachedShader(uint64_t hash, ID3DBlob* code) {
++    std::error_code ec;
++    std::filesystem::path file = ShaderCacheFile(hash), tmp = file;
++    std::filesystem::create_directories(file.parent_path(), ec);
++    tmp += L".tmp";  // written whole, then renamed: a reader never sees half a file
++    FILE* f = _wfopen(tmp.c_str(), L"wb");
++    if (!f) return;
++    bool ok = std::fwrite(code->GetBufferPointer(), 1, code->GetBufferSize(), f) == code->GetBufferSize();
++    std::fclose(f);
++    if (ok) std::filesystem::rename(tmp, file, ec);
++    if (!ok || ec) std::filesystem::remove(tmp, ec);
++}
++}  // namespace
++
+ ID3DBlob* D3D12Backend::Compile(const std::string& src, const char* entry, const char* profile, uint64_t& hash) {
+     // one source can hold several entry points
+     uint64_t profile_seed = Hash(profile, std::strlen(profile));
+@@ -1136,7 +1179,11 @@
+     hash = Hash(src.data(), src.size(), entry_seed);
+     auto it = blobs_.find(hash);
+     if (it != blobs_.end()) return it->second.Get();
+-    ComPtr<ID3DBlob> code;
++    ComPtr<ID3DBlob> code = LoadCachedShader(hash);  // local change (Jade Empire port), see ShaderCacheFile
++    if (code) {
++        blobs_[hash] = code;
++        return code.Get();
++    }
+     ComPtr<ID3DBlob> err;
+     PerfScope perf_compile{g_perf.compile};
+     g_perf.shaders++;
+@@ -1149,6 +1196,7 @@
+         return nullptr;
+     }
+     blobs_[hash] = code;
++    StoreCachedShader(hash, code.Get());
+     return code.Get();
+ }
+ 
+@@ -2292,10 +2340,9 @@
+ 
+ void D3D12Backend::BlitFrame(Target& t) {
+     // 16:9 when the console reports a widescreen display, else 4:3
+-    bool wide = app::Widescreen();
+-    float aspect = wide ? 16.0f / 9.0f : 4.0f / 3.0f;
+     float w = float(bb_w_);
+     float h = float(bb_h_);
++    float aspect = app::FrameAspect(w, h);  // local change (Jade Empire port): was 16:9 or 4:3 by Widescreen()
+     float vw = std::min(w, h * aspect);
+     float vh = vw / aspect;
+     float uv[4] = {0, 0, 1, 1};
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
+--- up/runtime/gpu/shaders.cpp	2026-12-01 18:46:24.482260000 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-01 18:47:42.370614400 -0500
+@@ -221,6 +221,13 @@
+     VOut o;
+     precise float4 p = oPos;
+     // w 0 is screen space; clamped to 2^-64 its clip coordinates near 1e-20 lose draws on AMD, w 1 draws the same
++    // local change (Jade Empire port): the 2D layer of a frame shown wider than drawn, see g_squeeze_2d
++    if (ext.x > 1) {
++        bool flat = oPos.w == 0 || oPos.w == 1;
++        // an edge vertex is within a pixel of the side: the console viewport offset puts x 0 at 0.53
++        bool inside = p.x > 1 && p.x < surf.x - 1;
++        if (ext.y == 2 || (flat && (ext.y == 1 || inside))) p.x = surf.x * 0.5 + (p.x - surf.x * 0.5) / ext.x;
++    }
+     p.w = p.w == 0 ? 1 : magclamp(p.w);
+     precise float4 q;
+     // full screen passes drawn half a pixel up-left for the console's integer pixel centers stop half a pixel short
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
+--- up/runtime/gpu/shaders.h	2026-12-01 18:46:24.482260000 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-01 18:47:42.372798300 -0500
+@@ -80,6 +80,16 @@
+     virtual std::string Output() const;
+ };
+ inline const ShaderHooks* g_shader_hooks = nullptr;
++// local change (Jade Empire port): above 1, a frame is shown this much wider than it was drawn, and its 2D layer
++// is moved towards the target's centre line by the factor so that it keeps its shape. DrawConstants::ext holds the
++// factor and the draw's class (FillSurfaceConstants):
++//   0  untextured, stage 0 reads a linear format (render target copies, movie frames) or a texture of 16 x 16
++//      texels or less (a solid fill): fades, bars and post processing. 2D vertices move, except those on the left or right edge, so full width quads still cover.
++//   1  any other texture in stage 0: HUD, text, menus. Every 2D vertex moves.
++//   2  the viewport is narrower than the target: a camera with its own rectangle inside a 2D layout. Every
++//      vertex moves, and so does the scissor that clips to the viewport (ViewportScissorRect).
++// 2D is w exactly 0 or 1 after the vertex program: screen space, or an orthographic projection.
++inline float g_squeeze_2d = 1.0f;
+ inline bool g_reversed_depth = false;  // the renderer stores depth reversed: shadow compares turn r with it
+ 
+ // the constant buffer layout both stages share, register b1
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
+--- up/runtime/gpu/vulkan.cpp	2026-12-01 18:46:24.489206800 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-01 18:47:42.372798300 -0500
+@@ -3031,10 +3031,9 @@
+ 
+ void VulkanBackend::BlitFrame(Target& t) {
+     // 16:9 when the console reports a widescreen display, else 4:3
+-    bool wide = app::Widescreen();
+-    float aspect = wide ? 16.0f / 9.0f : 4.0f / 3.0f;
+     float w = float(bb_w_);
+     float h = float(bb_h_);
++    float aspect = app::FrameAspect(w, h);  // local change (Jade Empire port): was 16:9 or 4:3 by Widescreen()
+     float vw = std::min(w, h * aspect);
+     float vh = vw / aspect;
+     float uv[4] = {0, 0, 1, 1};
+diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
+--- up/runtime/kernel/files.cpp	2026-12-01 18:46:24.489206800 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-01 18:47:42.418447900 -0500
+@@ -635,6 +635,9 @@
+         return kInvalidParameter;
+     }
+     std::string pat = mask ? ReadAnsiString(mask) : "*";
++    // local change (Jade Empire port): a mask of no characters lists everything, as no mask does. The game lists its
++    // scratch drive so to find the save picture it just extracted there, and found nothing.
++    if (pat.empty()) pat = "*";
+     if (!f->listed || (restart & 0xFF)) {
+         f->entries.clear();
+         f->disc_entries.clear();
+diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
+--- up/runtime/xdk/d3d8.cpp	2026-12-01 18:46:24.504385100 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-01 18:47:42.412403800 -0500
+@@ -1460,6 +1460,24 @@
+     // vertex array offsets and formats, then index elements and draw arrays up to the inline array
+     constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
+     static std::vector<uint32_t> vertices;
++    // local change (Jade Empire port): a recorded buffer's draws from the bound vertex streams are run. Its meshes
++    // are such buffers: a begin, the index list as array elements (or vertex ranges as draw arrays), an end.
++    constexpr uint32_t kArrayElement16 = 0x1800, kArrayElement32 = 0x1808, kDrawArrays = 0x1810;
++    static std::vector<uint16_t> elements;      // indices of the open primitive
++    uint32_t range_start = 0, range_count = 0;  // vertex range of the open primitive, joined while contiguous
++    auto draw_range = [&](uint32_t prim) {
++        if (!range_count) return;
++        SyncDeferred();
++        if (g_backend) g_backend->Draw(g_state, prim, range_start, range_count, nullptr);
++        range_count = 0;
++    };
++    auto draw_elements = [&](uint32_t prim) {
++        if (elements.empty()) return;
++        SyncDeferred();
++        if (g_backend)
++            g_backend->Draw(g_state, prim, 0, uint32_t(elements.size()), reinterpret_cast<const uint8_t*>(elements.data()));
++        elements.clear();
++    };
+     uint32_t prim = 0;
+     for (uint32_t p = begin; begin && p + 4 <= end;) {
+         // count in bits 18 to 28, bit 30 keeps the method for every value
+@@ -1475,10 +1493,30 @@
+             if (m == kInlineArray) {
+                 if (prim) vertices.push_back(v);
+             } else if (m == kBeginEnd) {
+-                if (!v && prim) DrawInline(prim, vertices);
++                if (!v && prim) {
++                    DrawInline(prim, vertices);
++                    draw_elements(prim);
++                    draw_range(prim);
++                }
+                 prim = v;
+                 vertices.clear();
++                elements.clear();
++                range_count = 0;
+                 ApplyImmediate(m, v);
++            } else if (m == kArrayElement16) {  // two indices a dword
++                if (prim) {
++                    elements.push_back(uint16_t(v));
++                    elements.push_back(uint16_t(v >> 16));
++                }
++            } else if (m == kArrayElement32) {  // one index, the odd last one of a list
++                if (prim) elements.push_back(uint16_t(v));
++            } else if (m == kDrawArrays) {  // count - 1 in the top byte, first vertex below
++                uint32_t start = v & 0xFFFFFF, count = (v >> 24) + 1;
++                if (prim) {
++                    if (range_count && start != range_start + range_count) draw_range(prim);
++                    if (!range_count) range_start = start;
++                    range_count += count;
++                }
+             } else if ((m >= kArrayOffsets && m < kArrayFormatsEnd) || (m >= kArrayDraws && m < kInlineArray)) {
+                 LOG_FIRST(16, "d3d: pushed commands draw from vertex arrays (method %04X), which is not run", m);
+             } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
