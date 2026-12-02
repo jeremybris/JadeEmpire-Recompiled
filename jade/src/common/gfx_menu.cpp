@@ -22,6 +22,7 @@
 uint32_t g_jade_aspect = 0;    // 0: 4:3 as the game draws it, 1: stretched to fill the display, 2: widescreen
 extern float g_jade_camera_widen;  // src/game/hooks.cpp: what the camera setup multiplies its aspect ratio by
 bool g_jade_show_fps = false;  // frame rate in the corner
+bool g_jade_sharp = false;     // enlarged textures (2D art, text) through the sharper filter, gpu::g_sharp_magnify
 extern uint32_t g_jade_bloom;   // src/game/hooks.cpp: 0 off, 1 original, 2 high, 3 very high
 extern bool g_jade_skip_intro;  // src/game/hooks.cpp: the two logo movies at start-up are not played
 
@@ -165,6 +166,10 @@ void DrawMenu() {
              "High, Very high: the same glow made with 2 or 4 times the pixels each way.");
     }
 
+    changed |= ImGui::Checkbox("Sharper enlarged textures", &g_jade_sharp);
+    Help("Enlarges the game's low resolution art (logo, menu text, textures seen up close)\n"
+         "with a sharper filter than the original smooth one.");
+
     ImGui::SeparatorText("Other");
     changed |= ImGui::Checkbox("Show frame rate", &g_jade_show_fps);
     changed |= ImGui::Checkbox("Skip intro videos", &g_jade_skip_intro);
@@ -235,6 +240,7 @@ void JadeMenuUi(double fps) {
     float shape = io.DisplaySize.y > 0 ? io.DisplaySize.x / io.DisplaySize.y : 4.0f / 3.0f;
     g_jade_camera_widen = g_jade_aspect == 2 ? std::max(shape / (4.0f / 3.0f), 1.0f) : 1.0f;
     gpu::g_squeeze_2d = g_jade_camera_widen;  // and the HUD, text and menus keep their shape
+    gpu::g_sharp_magnify = g_jade_sharp;
     gpu::g_small_target_boost = g_jade_bloom == 3 ? 4.0f : g_jade_bloom == 2 ? 2.0f : 1.0f;  // the glow chain's detail
     if (g_jade_show_fps) {
         float scale = std::max(io.DisplaySize.y / 900.0f, 1.0f);

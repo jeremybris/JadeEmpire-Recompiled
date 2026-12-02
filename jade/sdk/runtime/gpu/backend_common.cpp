@@ -460,6 +460,7 @@ void FillSurfaceConstants(const State& s, GuestExtent size, DrawConstants& c) {
     // local change (Jade Empire port): the 2D squeeze and the draw's class for it, see g_squeeze_2d in shaders.h
     c.ext[0] = g_squeeze_2d;
     c.ext[1] = 0;
+    c.ext[2] = g_sharp_magnify ? 1.0f : 0.0f;
     if (g_squeeze_2d > 1) {
         constexpr uint32_t kTextureFormat = 12, kFormatShift = 8, kLinearFirst = 0x10, kLinearLast = 0x41;
         uint32_t tex = s.textures[0];

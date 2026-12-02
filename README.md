@@ -100,6 +100,8 @@ Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
 - Render scale (25% to 200%), anisotropic filtering, renderer (Direct3D 12 / 11 / Vulkan)
 - Bloom: Off, Original, High or Very high (the default). The higher tiers build the game's glow from more pixels;
   Off gives the sharpest picture
+- Sharper enlarged textures (off by default): enlarges the game's low-resolution art, such as the logo and menu
+  text, with a Catmull-Rom filter instead of the original bilinear one
 - Frame rate counter, skip intro videos
 
 D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `settings.toml`.
@@ -122,7 +124,9 @@ D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `
 - Controller navigation inside the Recomp menu was only tested with the keyboard.
 - The High and Very high bloom tiers were checked for stability and speed, not for how much better they look, and
   only on Direct3D 12.
-- The game's 2D art (logo, menu text) is enlarged from 640x480 without smoothing and looks blocky.
+- The game's 2D art (logo, menu text) was made for 640x480 and looks coarse when enlarged. "Sharper enlarged
+  textures" makes its edges crisper but adds no detail, and shows the art's compression blocks a little more. It
+  applies to every enlarged texture and was checked on the title screen and one indoor scene, on Direct3D 12 only.
 - The on-disk shader cache is implemented for Direct3D 12 only.
 
 If something breaks, `logs\jadeempire.log` and a description of where you were are the useful things to report.
@@ -138,7 +142,7 @@ If something breaks, `logs\jadeempire.log` and a description of where you were a
 - `jade/sdk/` is Xbox XBE Recomp at commit `4a07436` with local changes, each marked
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
-  scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), always-passing bounding-box
+  scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, always-passing bounding-box
   visibility tests, empty-pattern directory listings, a verbose-log switch and a movable compiler folder.
 
 ### Developer tools

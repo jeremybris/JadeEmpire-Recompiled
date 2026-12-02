@@ -93,6 +93,10 @@ inline float g_squeeze_2d = 1.0f;
 // local change (Jade Empire port): colour targets smaller than the title's back buffer (the steps of a glow chain)
 // get this many times the render scale's pixels, up to the back buffer's own size. Passes that shrink a target
 // already average each tap over console texels (kTexWide), so the glow keeps its width and only gains detail.
+// local change (Jade Empire port): textures drawn larger than they are (the title's 640 x 480 era art on a PC
+// screen) are enlarged with a Catmull-Rom filter instead of the sampler's bilinear one, which keeps edges crisper.
+// Goes to the pixel shaders as DrawConstants::ext[2]; see sharptap in shaders.cpp.
+inline bool g_sharp_magnify = false;
 inline float g_small_target_boost = 1.0f;
 inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
     if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;

@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
---- up/cmake/XbeRecomp.cmake	2026-12-02 14:46:13.895455300 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-02 14:46:14.104737000 -0500
+--- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-02 15:12:42.248677300 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -14,8 +14,8 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  file(GLOB XBE_GAME_CONFIGS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/config/*.toml)
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
---- up/runtime/app/app.h	2026-12-02 14:46:13.895455300 -0500
-+++ sdk/runtime/app/app.h	2026-12-02 14:46:14.153827400 -0500
+--- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
++++ sdk/runtime/app/app.h	2026-12-02 15:12:42.091711800 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -42,8 +42,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  extern const GameInfo kGame;
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
---- up/runtime/app/settings.cpp	2026-12-02 14:46:13.902462100 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-02 14:46:14.162320700 -0500
+--- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-02 15:12:42.112978600 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -67,8 +67,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
      return m.width * 2 >= m.height * 3;  // 3:2 or wider
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
---- up/runtime/core/log.cpp	2026-12-02 14:46:13.907904400 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-02 14:46:14.170504300 -0500
+--- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
++++ sdk/runtime/core/log.cpp	2026-12-02 15:12:42.201954800 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -84,8 +84,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_list ap;
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
---- up/runtime/gpu/backend_common.cpp	2026-12-02 14:46:13.916352800 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 14:46:14.173504600 -0500
+--- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 15:12:42.163876000 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -104,13 +104,14 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      }
      k.sten = s.rs[kRsStencilEnable] != 0;
      if (k.sten) {
-@@ -446,6 +457,22 @@
+@@ -446,6 +457,23 @@
  void FillSurfaceConstants(const State& s, GuestExtent size, DrawConstants& c) {
      c.surf[0] = float(size.w);
      c.surf[1] = float(size.h);
 +    // local change (Jade Empire port): the 2D squeeze and the draw's class for it, see g_squeeze_2d in shaders.h
 +    c.ext[0] = g_squeeze_2d;
 +    c.ext[1] = 0;
++    c.ext[2] = g_sharp_magnify ? 1.0f : 0.0f;
 +    if (g_squeeze_2d > 1) {
 +        constexpr uint32_t kTextureFormat = 12, kFormatShift = 8, kLinearFirst = 0x10, kLinearLast = 0x41;
 +        uint32_t tex = s.textures[0];
@@ -127,7 +128,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      c.surf[2] = 1.0f / s.zscale;
      Color(s.rs[kRsFogColor], c.fog_color);
      c.misc[0] = float(SimpleState(s, kMAlphaRef) & 0xFF);
-@@ -691,10 +718,25 @@
+@@ -691,10 +719,25 @@
      LONG y0 = LONG(s.viewport.y * sc);
      LONG x1 = LONG((s.viewport.x + s.viewport.w) * sc);
      LONG y1 = LONG((s.viewport.y + s.viewport.h) * sc);
@@ -156,8 +157,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      }
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
---- up/runtime/gpu/d3d11.cpp	2026-12-02 14:46:13.916352800 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 14:46:14.173504600 -0500
+--- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 15:12:42.177557900 -0500
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -194,8 +195,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      targets_.clear();
      scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
---- up/runtime/gpu/d3d12.cpp	2026-12-02 14:46:13.916352800 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 14:46:14.192187200 -0500
+--- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 15:12:42.177557900 -0500
 @@ -817,7 +817,7 @@
  
  // the host texture of a new target, at render scale or the extension's
@@ -301,8 +302,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
          Flush();
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
---- up/runtime/gpu/shaders.cpp	2026-12-02 14:46:13.916352800 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-02 14:46:14.173504600 -0500
+--- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-02 15:12:42.176946600 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -317,10 +318,64 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
      p.w = p.w == 0 ? 1 : magclamp(p.w);
      precise float4 q;
      // full screen passes drawn half a pixel up-left for the console's integer pixel centers stop half a pixel short
+@@ -413,7 +420,7 @@
+     };
+     auto tex2d = [&](const std::string& uv) {
+         if (t.flags & kTexWide) return F("spreadtap(tex%d, smp%d, %s, spread[%d], %s)", i, i, uv.c_str(), i, Hooks().ReadScale(t).c_str());
+-        return F("tex%d.Sample(smp%d, %s)", i, i, uv.c_str());
++        return F("sharptap(tex%d, smp%d, %s)", i, i, uv.c_str());  // local change
+     };
+     auto cube = [&](const std::string& dir) {
+         std::string c = Hooks().Cube(t, i, dir);
+@@ -478,7 +485,34 @@
+ // unorm to byte b, less lo under 128 or hi from 128, over d
+ float3 sbyte(float3 u, float lo, float hi, float d) { float3 b = u * 255; return (b - (b >= 128 ? hi : lo)) / d; }
+ )";
+-const char* kPsTail = R"(float4 spreadtap(Texture2D t, SamplerState s, float2 uv, float4 w, float m) {
++const char* kPsTail = R"(// local change (Jade Empire port): a 2D texture fetch. Where ext.z is set and the texture is drawn larger than it
++// is, nine Catmull-Rom weighted taps (as five bilinear ones would not keep the corners) replace the sampler's
++// filter; the result is kept within the four nearest texels as the filter overshoots at hard edges.
++float4 sharptap(Texture2D t, SamplerState s, float2 uv) {
++    float2 size;
++    t.GetDimensions(size.x, size.y);
++    float2 grow = fwidth(uv) * size;
++    float4 plain = t.Sample(s, uv);
++    if (ext.z == 0 || max(grow.x, grow.y) > 0.75) return plain;
++    float2 pos = uv * size;
++    float2 tc1 = floor(pos - 0.5) + 0.5;
++    float2 f = pos - tc1;
++    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
++    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
++    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
++    float2 w3 = f * f * (-0.5 + 0.5 * f);
++    float2 w12 = w1 + w2;
++    float2 tc0 = (tc1 - 1.0) / size, tc3 = (tc1 + 2.0) / size, tc12 = (tc1 + w2 / w12) / size;
++    float4 c = t.SampleLevel(s, float2(tc0.x, tc0.y), 0) * w0.x * w0.y + t.SampleLevel(s, float2(tc12.x, tc0.y), 0) * w12.x * w0.y +
++               t.SampleLevel(s, float2(tc3.x, tc0.y), 0) * w3.x * w0.y + t.SampleLevel(s, float2(tc0.x, tc12.y), 0) * w0.x * w12.y +
++               t.SampleLevel(s, float2(tc12.x, tc12.y), 0) * w12.x * w12.y + t.SampleLevel(s, float2(tc3.x, tc12.y), 0) * w3.x * w12.y +
++               t.SampleLevel(s, float2(tc0.x, tc3.y), 0) * w0.x * w3.y + t.SampleLevel(s, float2(tc12.x, tc3.y), 0) * w12.x * w3.y +
++               t.SampleLevel(s, float2(tc3.x, tc3.y), 0) * w3.x * w3.y;
++    float2 n0 = tc1 / size, n1 = (tc1 + 1.0) / size;  // the four texels around the point bound the result
++    float4 p00 = t.SampleLevel(s, n0, 0), p10 = t.SampleLevel(s, float2(n1.x, n0.y), 0), p01 = t.SampleLevel(s, float2(n0.x, n1.y), 0), p11 = t.SampleLevel(s, n1, 0);
++    return clamp(c, min(min(p00, p10), min(p01, p11)), max(max(p00, p10), max(p01, p11)));
++}
++float4 spreadtap(Texture2D t, SamplerState s, float2 uv, float4 w, float m) {
+     float4 c = 0;
+     int n = (int)w.z;
+     for (int y = 0; y < n; y++)
+@@ -997,7 +1031,7 @@
+                         F(", tc%d.z / tc%d.w, %d, i.pos.xy, texsize[%d].xy);\n", i, i, t.shadow, i);
+             else if (t.kind == kTex2D && (t.flags & kTexWide))
+                 body += F("float4 t%d = spreadtap(tex%d, smp%d, %s, spread[%d], %s);\n", i, i, i, uv.c_str(), i, Hooks().ReadScale(t).c_str());
+-            else if (t.kind == kTex2D) body += F("float4 t%d = tex%d.Sample(smp%d, %s);\n", i, i, i, uv.c_str());
++            else if (t.kind == kTex2D) body += F("float4 t%d = sharptap(tex%d, smp%d, %s);\n", i, i, i, uv.c_str());  // local change
+             else if (t.kind == kTexCube && !(cube = Hooks().Cube(t, i, F("tc%d.xyz", i))).empty()) body += F("float4 t%d = %s;\n", i, cube.c_str());
+             else if (t.kind) body += F("float4 t%d = tex%d.Sample(smp%d, tc%d.xyz);\n", i, i, i, i);
+             else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
---- up/runtime/gpu/shaders.h	2026-12-02 14:46:13.916352800 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-02 14:46:14.173504600 -0500
-@@ -80,6 +80,25 @@
+--- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-02 15:12:42.186175900 -0500
+@@ -80,6 +80,29 @@
      virtual std::string Output() const;
  };
  inline const ShaderHooks* g_shader_hooks = nullptr;
@@ -337,6 +392,10 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
 +// local change (Jade Empire port): colour targets smaller than the title's back buffer (the steps of a glow chain)
 +// get this many times the render scale's pixels, up to the back buffer's own size. Passes that shrink a target
 +// already average each tap over console texels (kTexWide), so the glow keeps its width and only gains detail.
++// local change (Jade Empire port): textures drawn larger than they are (the title's 640 x 480 era art on a PC
++// screen) are enlarged with a Catmull-Rom filter instead of the sampler's bilinear one, which keeps edges crisper.
++// Goes to the pixel shaders as DrawConstants::ext[2]; see sharptap in shaders.cpp.
++inline bool g_sharp_magnify = false;
 +inline float g_small_target_boost = 1.0f;
 +inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
 +    if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;
@@ -347,8 +406,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
---- up/runtime/gpu/vulkan.cpp	2026-12-02 14:46:13.931345400 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 14:46:14.173504600 -0500
+--- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 15:12:42.170617600 -0500
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -385,8 +444,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      scale_ = want;
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
---- up/runtime/kernel/files.cpp	2026-12-02 14:46:13.936367900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-02 14:46:14.225982100 -0500
+--- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-02 15:12:42.129624200 -0500
 @@ -635,6 +635,9 @@
          return kInvalidParameter;
      }
@@ -398,8 +457,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->entries.clear();
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
---- up/runtime/xdk/d3d8.cpp	2026-12-02 14:46:13.943924800 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 14:46:14.214566300 -0500
+--- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 15:12:42.150053700 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;

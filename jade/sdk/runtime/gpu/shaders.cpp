@@ -420,7 +420,7 @@ std::string TexFetch(const PixelKey& k, int i) {
     };
     auto tex2d = [&](const std::string& uv) {
         if (t.flags & kTexWide) return F("spreadtap(tex%d, smp%d, %s, spread[%d], %s)", i, i, uv.c_str(), i, Hooks().ReadScale(t).c_str());
-        return F("tex%d.Sample(smp%d, %s)", i, i, uv.c_str());
+        return F("sharptap(tex%d, smp%d, %s)", i, i, uv.c_str());  // local change
     };
     auto cube = [&](const std::string& dir) {
         std::string c = Hooks().Cube(t, i, dir);
@@ -485,7 +485,34 @@ const char* kPsSbyte = R"(
 // unorm to byte b, less lo under 128 or hi from 128, over d
 float3 sbyte(float3 u, float lo, float hi, float d) { float3 b = u * 255; return (b - (b >= 128 ? hi : lo)) / d; }
 )";
-const char* kPsTail = R"(float4 spreadtap(Texture2D t, SamplerState s, float2 uv, float4 w, float m) {
+const char* kPsTail = R"(// local change (Jade Empire port): a 2D texture fetch. Where ext.z is set and the texture is drawn larger than it
+// is, nine Catmull-Rom weighted taps (as five bilinear ones would not keep the corners) replace the sampler's
+// filter; the result is kept within the four nearest texels as the filter overshoots at hard edges.
+float4 sharptap(Texture2D t, SamplerState s, float2 uv) {
+    float2 size;
+    t.GetDimensions(size.x, size.y);
+    float2 grow = fwidth(uv) * size;
+    float4 plain = t.Sample(s, uv);
+    if (ext.z == 0 || max(grow.x, grow.y) > 0.75) return plain;
+    float2 pos = uv * size;
+    float2 tc1 = floor(pos - 0.5) + 0.5;
+    float2 f = pos - tc1;
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    float2 w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w12 = w1 + w2;
+    float2 tc0 = (tc1 - 1.0) / size, tc3 = (tc1 + 2.0) / size, tc12 = (tc1 + w2 / w12) / size;
+    float4 c = t.SampleLevel(s, float2(tc0.x, tc0.y), 0) * w0.x * w0.y + t.SampleLevel(s, float2(tc12.x, tc0.y), 0) * w12.x * w0.y +
+               t.SampleLevel(s, float2(tc3.x, tc0.y), 0) * w3.x * w0.y + t.SampleLevel(s, float2(tc0.x, tc12.y), 0) * w0.x * w12.y +
+               t.SampleLevel(s, float2(tc12.x, tc12.y), 0) * w12.x * w12.y + t.SampleLevel(s, float2(tc3.x, tc12.y), 0) * w3.x * w12.y +
+               t.SampleLevel(s, float2(tc0.x, tc3.y), 0) * w0.x * w3.y + t.SampleLevel(s, float2(tc12.x, tc3.y), 0) * w12.x * w3.y +
+               t.SampleLevel(s, float2(tc3.x, tc3.y), 0) * w3.x * w3.y;
+    float2 n0 = tc1 / size, n1 = (tc1 + 1.0) / size;  // the four texels around the point bound the result
+    float4 p00 = t.SampleLevel(s, n0, 0), p10 = t.SampleLevel(s, float2(n1.x, n0.y), 0), p01 = t.SampleLevel(s, float2(n0.x, n1.y), 0), p11 = t.SampleLevel(s, n1, 0);
+    return clamp(c, min(min(p00, p10), min(p01, p11)), max(max(p00, p10), max(p01, p11)));
+}
+float4 spreadtap(Texture2D t, SamplerState s, float2 uv, float4 w, float m) {
     float4 c = 0;
     int n = (int)w.z;
     for (int y = 0; y < n; y++)
@@ -1004,7 +1031,7 @@ std::string PixelHlsl(const PixelKey& k) {
                         F(", tc%d.z / tc%d.w, %d, i.pos.xy, texsize[%d].xy);\n", i, i, t.shadow, i);
             else if (t.kind == kTex2D && (t.flags & kTexWide))
                 body += F("float4 t%d = spreadtap(tex%d, smp%d, %s, spread[%d], %s);\n", i, i, i, uv.c_str(), i, Hooks().ReadScale(t).c_str());
-            else if (t.kind == kTex2D) body += F("float4 t%d = tex%d.Sample(smp%d, %s);\n", i, i, i, uv.c_str());
+            else if (t.kind == kTex2D) body += F("float4 t%d = sharptap(tex%d, smp%d, %s);\n", i, i, i, uv.c_str());  // local change
             else if (t.kind == kTexCube && !(cube = Hooks().Cube(t, i, F("tc%d.xyz", i))).empty()) body += F("float4 t%d = %s;\n", i, cube.c_str());
             else if (t.kind) body += F("float4 t%d = tex%d.Sample(smp%d, tc%d.xyz);\n", i, i, i, i);
             else body += F("float4 t%d = float4(1,1,1,1);\n", i);

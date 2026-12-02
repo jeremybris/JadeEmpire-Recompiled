@@ -46,7 +46,8 @@ GRAPHICS SETTINGS
 Choose "Video Settings" in the game's Options list, or press F1 at any time.
 Display mode, resolution, aspect ratio (4:3, Widescreen or Stretch), vertical sync, frame rate
 limit, render scale, anisotropic filtering, renderer, bloom quality (Off, Original, High,
-Very high), frame rate counter, skip intro videos.
+Very high), sharper enlarged textures (crisper logo and menu text; off by default),
+frame rate counter, skip intro videos.
 "Save" keeps them in settings.toml beside the exe.
 
 
