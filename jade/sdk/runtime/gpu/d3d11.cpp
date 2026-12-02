@@ -797,8 +797,9 @@ Target* D3D11Backend::EnsureTarget(const Surface& s, bool depth) {
 
 // the host texture of a new target, at render scale
 bool D3D11Backend::CreateTargetResource(Target& t) {
-    t.w = std::max(1u, uint32_t(std::lround(t.gw * scale_)));
-    t.h = std::max(1u, uint32_t(std::lround(t.gh * scale_)));
+    float sc = scale_ * SmallTargetBoost(t.gw, guest_w_, t.depth);  // local change (Jade Empire port)
+    t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
+    t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
     D3D11_TEXTURE2D_DESC td = Texture2DDesc(t.depth ? kDepthTypeless : t.fmt, t.w, t.h);
     td.BindFlags |= t.depth ? D3D11_BIND_DEPTH_STENCIL : D3D11_BIND_RENDER_TARGET;
     return SUCCEEDED(dev_->CreateTexture2D(&td, nullptr, &t.res));
@@ -1940,7 +1941,9 @@ void D3D11Backend::Present(const Surface& front) {
 void D3D11Backend::ApplySettings() {
     if (texturedumper::Update()) pack_textures_.clear();
     float want = app::RenderScale(guest_h_);
-    if (std::fabs(want - scale_) <= 1e-4f) return;
+    static float boost = 1.0f;  // local change (Jade Empire port): targets are remade when the boost changes
+    if (std::fabs(want - scale_) <= 1e-4f && boost == g_small_target_boost) return;
+    boost = g_small_target_boost;
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
     targets_.clear();
     scale_ = want;

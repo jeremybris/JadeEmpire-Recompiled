@@ -137,3 +137,17 @@ X86_FUNC(sub_00017554) {
     }
     __imp__sub_00017554(ctx, base);
 }
+
+// ---- Bloom ----------------------------------------------------------------------------------------------------------
+// 0x147D20 runs the frame's post-processing passes, chosen by a bit set it takes on the stack. Bit 2 is the bloom
+// (0x1444A0: the frame is copied, its bright parts taken at half size, shrunk to 80 x 60, blurred and added back),
+// which at PC resolutions reads as a soft, low resolution haze over the picture. With the setting off that bit is
+// cleared and the other passes run as before.
+uint32_t g_jade_bloom = 3;  // "Bloom" in the Recomp menu: 0 off, 1 original, 2 high, 3 very high, the default (gfx_menu.cpp)
+
+X86_EXTERN_FUNC(__imp__sub_00147D20);
+X86_FUNC(sub_00147D20) {
+    constexpr uint32_t kBloomPass = 2;
+    if (!g_jade_bloom) kernel::W32(ctx.esp + 4, kernel::R32(ctx.esp + 4) & ~kBloomPass);
+    __imp__sub_00147D20(ctx, base);
+}

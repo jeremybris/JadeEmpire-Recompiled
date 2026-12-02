@@ -22,6 +22,7 @@
 uint32_t g_jade_aspect = 0;    // 0: 4:3 as the game draws it, 1: stretched to fill the display, 2: widescreen
 extern float g_jade_camera_widen;  // src/game/hooks.cpp: what the camera setup multiplies its aspect ratio by
 bool g_jade_show_fps = false;  // frame rate in the corner
+extern uint32_t g_jade_bloom;   // src/game/hooks.cpp: 0 off, 1 original, 2 high, 3 very high
 extern bool g_jade_skip_intro;  // src/game/hooks.cpp: the two logo movies at start-up are not played
 
 namespace {
@@ -154,6 +155,16 @@ void DrawMenu() {
         Help("Switches while the game runs. One that fails to start falls back to another.");
     }
 
+    {
+        static const uint32_t values[] = {0, 1, 2, 3};
+        static const char* const names[] = {"Off", "Original", "High", "Very high"};
+        changed |= Combo("Bloom", g_jade_bloom, values, names, 4);
+        Help("The game's glow around bright areas.\n"
+             "Off: no glow, the sharpest picture.\n"
+             "Original: as the game makes it, from an 80 x 60 pixel image.\n"
+             "High, Very high: the same glow made with 2 or 4 times the pixels each way.");
+    }
+
     ImGui::SeparatorText("Other");
     changed |= ImGui::Checkbox("Show frame rate", &g_jade_show_fps);
     changed |= ImGui::Checkbox("Skip intro videos", &g_jade_skip_intro);
@@ -202,7 +213,10 @@ void JadeOpenRecompMenu() { g_open_request = true; }
 bool JadeMenuBackHeld() { return Clock::now().time_since_epoch().count() < g_back_until.load(); }
 
 // GameInfo::init: after the settings load
-void JadeApplySettings() { app::g_frame_aspect = g_jade_aspect ? -1.0f : 0.0f; }
+void JadeApplySettings() {
+    app::g_frame_aspect = g_jade_aspect ? -1.0f : 0.0f;
+    if (g_jade_bloom > 3) g_jade_bloom = 3;
+}
 
 // GameInfo::message: window thread, every message
 bool JadeMenuMessage(void*, uint32_t msg, uintptr_t wp, intptr_t, intptr_t*) {
@@ -221,6 +235,7 @@ void JadeMenuUi(double fps) {
     float shape = io.DisplaySize.y > 0 ? io.DisplaySize.x / io.DisplaySize.y : 4.0f / 3.0f;
     g_jade_camera_widen = g_jade_aspect == 2 ? std::max(shape / (4.0f / 3.0f), 1.0f) : 1.0f;
     gpu::g_squeeze_2d = g_jade_camera_widen;  // and the HUD, text and menus keep their shape
+    gpu::g_small_target_boost = g_jade_bloom == 3 ? 4.0f : g_jade_bloom == 2 ? 2.0f : 1.0f;  // the glow chain's detail
     if (g_jade_show_fps) {
         float scale = std::max(io.DisplaySize.y / 900.0f, 1.0f);
         ImGui::SetNextWindowPos({8 * scale, 8 * scale});

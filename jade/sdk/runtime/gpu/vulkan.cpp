@@ -1784,8 +1784,9 @@ void VulkanBackend::ReleaseTarget(std::unordered_map<uint64_t, Target>::iterator
 
 // the host image of a new target at render scale, cleared as a new Direct3D target starts
 bool VulkanBackend::CreateTargetResource(Target& t) {
-    t.w = std::max(1u, uint32_t(std::lround(t.gw * scale_)));
-    t.h = std::max(1u, uint32_t(std::lround(t.gh * scale_)));
+    float sc = scale_ * SmallTargetBoost(t.gw, guest_w_, t.depth);  // local change (Jade Empire port)
+    t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
+    t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
     ImageDesc d{t.depth ? kDepthVk : Vk(t.fmt), t.w, t.h, t.depth ? kDepthUsage : kColorUsage};
     if (!CreateImage(d, t.img)) return false;
     ClearWhole(t.img, t.depth);
@@ -3142,7 +3143,9 @@ void VulkanBackend::WaitGpuFrame(uint64_t n) { WaitValue(present_value_[n % (kFr
 void VulkanBackend::ApplySettings() {
     if (texturedumper::Update()) ReleasePackTextures();
     float want = app::RenderScale(guest_h_);
-    if (std::fabs(want - scale_) <= 1e-4f) return;
+    static float boost = 1.0f;  // local change (Jade Empire port): targets are remade when the boost changes
+    if (std::fabs(want - scale_) <= 1e-4f && boost == g_small_target_boost) return;
+    boost = g_small_target_boost;
     ReleaseTargets();
     scale_ = want;
 }

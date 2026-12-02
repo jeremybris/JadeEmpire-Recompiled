@@ -5,6 +5,7 @@ void JadePadInput(int port, input::Pad& pad);  // pad_input.cpp: keyboard and sc
 extern uint32_t g_jade_aspect;
 extern bool g_jade_show_fps;
 extern bool g_jade_skip_intro;  // src/game/hooks.cpp
+extern uint32_t g_jade_bloom;   // src/game/hooks.cpp
 void JadeApplySettings();
 bool JadeMenuMessage(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result);
 void JadeMenuUi(double fps);
@@ -20,7 +21,8 @@ const app::GameInfo app::kGame = {
     .missing = L"Put the game in the assets folder: its disc image (.iso), or default.xbe with its folders beside it.",
     .images = {{"default.xbe", "JadeEmpire"}},  // each recompiled xbe and its exe, for title launches
     .options = {{"aspect", nullptr, &g_jade_aspect}, {"show_fps", &g_jade_show_fps, nullptr},
-                {"skip_intro", &g_jade_skip_intro, nullptr}},                        // game settings kept in the settings file
+                {"skip_intro", &g_jade_skip_intro, nullptr},
+                {"bloom_quality", nullptr, &g_jade_bloom}},                        // game settings kept in the settings file
     .load = nullptr,                      // reads more from the settings file's toml::table
     .save = nullptr,                      // writes more into it
     .init = JadeApplySettings,                      // after the settings load, before the window and boot

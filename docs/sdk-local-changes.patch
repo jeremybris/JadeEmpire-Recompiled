@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
---- up/cmake/XbeRecomp.cmake	2026-12-01 18:46:24.457742500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-01 18:47:42.293528500 -0500
+--- up/cmake/XbeRecomp.cmake	2026-12-02 14:46:13.895455300 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-02 14:46:14.104737000 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -14,8 +14,8 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  file(GLOB XBE_GAME_CONFIGS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/config/*.toml)
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
---- up/runtime/app/app.h	2026-12-01 18:46:24.459741200 -0500
-+++ sdk/runtime/app/app.h	2026-12-01 18:47:42.345525700 -0500
+--- up/runtime/app/app.h	2026-12-02 14:46:13.895455300 -0500
++++ sdk/runtime/app/app.h	2026-12-02 14:46:14.153827400 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -42,8 +42,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  extern const GameInfo kGame;
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
---- up/runtime/app/settings.cpp	2026-12-01 18:46:24.462732400 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-01 18:47:42.352567200 -0500
+--- up/runtime/app/settings.cpp	2026-12-02 14:46:13.902462100 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-02 14:46:14.162320700 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -67,8 +67,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
      return m.width * 2 >= m.height * 3;  // 3:2 or wider
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
---- up/runtime/core/log.cpp	2026-12-01 18:46:24.468404500 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-01 18:47:42.361725900 -0500
+--- up/runtime/core/log.cpp	2026-12-02 14:46:13.907904400 -0500
++++ sdk/runtime/core/log.cpp	2026-12-02 14:46:14.170504300 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -84,8 +84,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_list ap;
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
---- up/runtime/gpu/backend_common.cpp	2026-12-01 18:46:24.476503200 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-01 18:47:42.370614400 -0500
+--- up/runtime/gpu/backend_common.cpp	2026-12-02 14:46:13.916352800 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 14:46:14.173504600 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -156,9 +156,21 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      }
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
---- up/runtime/gpu/d3d11.cpp	2026-12-01 18:46:24.478504100 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-01 18:47:42.365856200 -0500
-@@ -1848,10 +1848,9 @@
+--- up/runtime/gpu/d3d11.cpp	2026-12-02 14:46:13.916352800 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 14:46:14.173504600 -0500
+@@ -797,8 +797,9 @@
+ 
+ // the host texture of a new target, at render scale
+ bool D3D11Backend::CreateTargetResource(Target& t) {
+-    t.w = std::max(1u, uint32_t(std::lround(t.gw * scale_)));
+-    t.h = std::max(1u, uint32_t(std::lround(t.gh * scale_)));
++    float sc = scale_ * SmallTargetBoost(t.gw, guest_w_, t.depth);  // local change (Jade Empire port)
++    t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
++    t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
+     D3D11_TEXTURE2D_DESC td = Texture2DDesc(t.depth ? kDepthTypeless : t.fmt, t.w, t.h);
+     td.BindFlags |= t.depth ? D3D11_BIND_DEPTH_STENCIL : D3D11_BIND_RENDER_TARGET;
+     return SUCCEEDED(dev_->CreateTexture2D(&td, nullptr, &t.res));
+@@ -1848,10 +1849,9 @@
  
  void D3D11Backend::BlitFrame(Target& t) {
      // 16:9 when the console reports a widescreen display, else 4:3
@@ -170,9 +182,29 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
+@@ -1941,7 +1941,9 @@
+ void D3D11Backend::ApplySettings() {
+     if (texturedumper::Update()) pack_textures_.clear();
+     float want = app::RenderScale(guest_h_);
+-    if (std::fabs(want - scale_) <= 1e-4f) return;
++    static float boost = 1.0f;  // local change (Jade Empire port): targets are remade when the boost changes
++    if (std::fabs(want - scale_) <= 1e-4f && boost == g_small_target_boost) return;
++    boost = g_small_target_boost;
+     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
+     targets_.clear();
+     scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
---- up/runtime/gpu/d3d12.cpp	2026-12-01 18:46:24.479507400 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-01 18:47:42.382224800 -0500
+--- up/runtime/gpu/d3d12.cpp	2026-12-02 14:46:13.916352800 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 14:46:14.192187200 -0500
+@@ -817,7 +817,7 @@
+ 
+ // the host texture of a new target, at render scale or the extension's
+ bool D3D12Backend::CreateTargetResource(Target& t, const Surface& s) {
+-    float sc = scale_;
++    float sc = scale_ * SmallTargetBoost(t.gw, guest_w_, t.depth);  // local change (Jade Empire port)
+     if (ext_) ext_->MakeTarget(s, t.depth, t.gw, t.gh, sc, t.fmt);
+     t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
+     t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
 @@ -1129,6 +1129,49 @@
      DrawFullScreen(EnsureBlitPipeline(o.rtv, o.over), cb.gpu, slot, si);
  }
@@ -256,9 +288,21 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
+@@ -2419,6 +2466,11 @@
+     if (texturedumper::Update()) ReleasePackTextures();
+     float want = app::RenderScale(guest_h_);
+     bool remake = ext_ && ext_->Settings();
++    static float boost = 1.0f;  // local change (Jade Empire port): targets are remade when the boost changes
++    if (boost != g_small_target_boost) {
++        boost = g_small_target_boost;
++        remake = true;
++    }
+     if (std::fabs(want - scale_) > 1e-4f || remake) {
+         Flush();
+         for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
---- up/runtime/gpu/shaders.cpp	2026-12-01 18:46:24.482260000 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-01 18:47:42.370614400 -0500
+--- up/runtime/gpu/shaders.cpp	2026-12-02 14:46:13.916352800 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-02 14:46:14.173504600 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -274,9 +318,9 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
      precise float4 q;
      // full screen passes drawn half a pixel up-left for the console's integer pixel centers stop half a pixel short
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
---- up/runtime/gpu/shaders.h	2026-12-01 18:46:24.482260000 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-01 18:47:42.372798300 -0500
-@@ -80,6 +80,16 @@
+--- up/runtime/gpu/shaders.h	2026-12-02 14:46:13.916352800 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-02 14:46:14.173504600 -0500
+@@ -80,6 +80,25 @@
      virtual std::string Output() const;
  };
  inline const ShaderHooks* g_shader_hooks = nullptr;
@@ -290,13 +334,34 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
 +//      vertex moves, and so does the scissor that clips to the viewport (ViewportScissorRect).
 +// 2D is w exactly 0 or 1 after the vertex program: screen space, or an orthographic projection.
 +inline float g_squeeze_2d = 1.0f;
++// local change (Jade Empire port): colour targets smaller than the title's back buffer (the steps of a glow chain)
++// get this many times the render scale's pixels, up to the back buffer's own size. Passes that shrink a target
++// already average each tap over console texels (kTexWide), so the glow keeps its width and only gains detail.
++inline float g_small_target_boost = 1.0f;
++inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
++    if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;
++    float room = float(guest_w) / float(gw);
++    return g_small_target_boost < room ? g_small_target_boost : room;
++}
  inline bool g_reversed_depth = false;  // the renderer stores depth reversed: shadow compares turn r with it
  
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
---- up/runtime/gpu/vulkan.cpp	2026-12-01 18:46:24.489206800 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-01 18:47:42.372798300 -0500
-@@ -3031,10 +3031,9 @@
+--- up/runtime/gpu/vulkan.cpp	2026-12-02 14:46:13.931345400 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 14:46:14.173504600 -0500
+@@ -1784,8 +1784,9 @@
+ 
+ // the host image of a new target at render scale, cleared as a new Direct3D target starts
+ bool VulkanBackend::CreateTargetResource(Target& t) {
+-    t.w = std::max(1u, uint32_t(std::lround(t.gw * scale_)));
+-    t.h = std::max(1u, uint32_t(std::lround(t.gh * scale_)));
++    float sc = scale_ * SmallTargetBoost(t.gw, guest_w_, t.depth);  // local change (Jade Empire port)
++    t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
++    t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
+     ImageDesc d{t.depth ? kDepthVk : Vk(t.fmt), t.w, t.h, t.depth ? kDepthUsage : kColorUsage};
+     if (!CreateImage(d, t.img)) return false;
+     ClearWhole(t.img, t.depth);
+@@ -3031,10 +3032,9 @@
  
  void VulkanBackend::BlitFrame(Target& t) {
      // 16:9 when the console reports a widescreen display, else 4:3
@@ -308,9 +373,20 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
+@@ -3143,7 +3143,9 @@
+ void VulkanBackend::ApplySettings() {
+     if (texturedumper::Update()) ReleasePackTextures();
+     float want = app::RenderScale(guest_h_);
+-    if (std::fabs(want - scale_) <= 1e-4f) return;
++    static float boost = 1.0f;  // local change (Jade Empire port): targets are remade when the boost changes
++    if (std::fabs(want - scale_) <= 1e-4f && boost == g_small_target_boost) return;
++    boost = g_small_target_boost;
+     ReleaseTargets();
+     scale_ = want;
+ }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
---- up/runtime/kernel/files.cpp	2026-12-01 18:46:24.489206800 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-01 18:47:42.418447900 -0500
+--- up/runtime/kernel/files.cpp	2026-12-02 14:46:13.936367900 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-02 14:46:14.225982100 -0500
 @@ -635,6 +635,9 @@
          return kInvalidParameter;
      }
@@ -322,8 +398,8 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->entries.clear();
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
---- up/runtime/xdk/d3d8.cpp	2026-12-01 18:46:24.504385100 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-01 18:47:42.412403800 -0500
+--- up/runtime/xdk/d3d8.cpp	2026-12-02 14:46:13.943924800 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 14:46:14.214566300 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;

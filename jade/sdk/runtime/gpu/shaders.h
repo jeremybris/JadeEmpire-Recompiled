@@ -90,6 +90,15 @@ inline const ShaderHooks* g_shader_hooks = nullptr;
 //      vertex moves, and so does the scissor that clips to the viewport (ViewportScissorRect).
 // 2D is w exactly 0 or 1 after the vertex program: screen space, or an orthographic projection.
 inline float g_squeeze_2d = 1.0f;
+// local change (Jade Empire port): colour targets smaller than the title's back buffer (the steps of a glow chain)
+// get this many times the render scale's pixels, up to the back buffer's own size. Passes that shrink a target
+// already average each tap over console texels (kTexWide), so the glow keeps its width and only gains detail.
+inline float g_small_target_boost = 1.0f;
+inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
+    if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;
+    float room = float(guest_w) / float(gw);
+    return g_small_target_boost < room ? g_small_target_boost : room;
+}
 inline bool g_reversed_depth = false;  // the renderer stores depth reversed: shadow compares turn r with it
 
 // the constant buffer layout both stages share, register b1
