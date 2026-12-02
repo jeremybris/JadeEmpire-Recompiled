@@ -6,10 +6,17 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <objbase.h>
 #include <mmreg.h>
 #include <xaudio2.h>
+// local change (Jade Empire port): for DescribeDevice
+#include <mmdeviceapi.h>
+#include <endpointvolume.h>
+#include <audiopolicy.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <future>
 #include <optional>
@@ -167,18 +174,76 @@ void Close(Output& out) {
     out = Output{};
 }
 
+// local change (Jade Empire port): the log names the device Windows plays this program on, with its volume and
+// mute state and this program's own in the volume mixer, so a "no sound" report can be told from a muted or
+// unexpected device. Nothing here changes what plays.
+void DescribeDevice() {
+    // PKEY_Device_FriendlyName: functiondiscoverykeys_devpkey.h defines rather than declares it
+    static const PROPERTYKEY kFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
+    IMMDeviceEnumerator* devices = nullptr;
+    IMMDevice* device = nullptr;
+    HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                  reinterpret_cast<void**>(&devices));
+    if (SUCCEEDED(hr)) hr = devices->GetDefaultAudioEndpoint(eRender, eConsole, &device);
+    if (FAILED(hr)) {
+        LOGR("audio: no default playback device (0x%08lX)", static_cast<unsigned long>(hr));
+        if (devices) devices->Release();
+        return;
+    }
+    char name[256] = "unnamed";
+    IPropertyStore* props = nullptr;
+    if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &props))) {
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        if (SUCCEEDED(props->GetValue(kFriendlyName, &v)) && v.vt == VT_LPWSTR && v.pwszVal)
+            WideCharToMultiByte(CP_UTF8, 0, v.pwszVal, -1, name, sizeof(name), nullptr, nullptr);
+        PropVariantClear(&v);
+        props->Release();
+    }
+    float level = -1;
+    BOOL muted = FALSE;
+    IAudioEndpointVolume* volume = nullptr;
+    if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&volume)))) {
+        volume->GetMasterVolumeLevelScalar(&level);
+        volume->GetMute(&muted);
+        volume->Release();
+    }
+    LOGR("audio: default playback device \"%s\", volume %d%%%s", name, int(level * 100 + 0.5f), muted ? ", MUTED" : "");
+    // this program's entry in the Windows volume mixer
+    IAudioSessionManager* sessions = nullptr;
+    ISimpleAudioVolume* own = nullptr;
+    if (SUCCEEDED(device->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&sessions))) &&
+        SUCCEEDED(sessions->GetSimpleAudioVolume(nullptr, FALSE, &own))) {
+        float own_level = -1;
+        BOOL own_muted = FALSE;
+        own->GetMasterVolume(&own_level);
+        own->GetMute(&own_muted);
+        LOGR("audio: this program in the volume mixer, volume %d%%%s", int(own_level * 100 + 0.5f), own_muted ? ", MUTED" : "");
+        own->Release();
+    }
+    if (sessions) sessions->Release();
+    device->Release();
+    devices->Release();
+}
+
 std::optional<Output> Open() {
     g_device.lost = false;
     Output out;
     WAVEFORMATEXTENSIBLE wf = MixFormat();
-    bool ok = SUCCEEDED(XAudio2Create(&out.xa, 0, XAUDIO2_DEFAULT_PROCESSOR));
-    ok = ok && SUCCEEDED(out.xa->RegisterForCallbacks(&g_device));
-    ok = ok && SUCCEEDED(out.xa->CreateMasteringVoice(&out.master));
-    ok = ok && SUCCEEDED(out.xa->CreateSourceVoice(&out.voice, &wf.Format));
-    if (!ok) {
+    // local change (Jade Empire port): the step that failed and its code go to the log
+    const char* step = "XAudio2Create";
+    HRESULT hr = XAudio2Create(&out.xa, 0, XAUDIO2_DEFAULT_PROCESSOR);
+    if (SUCCEEDED(hr)) step = "RegisterForCallbacks", hr = out.xa->RegisterForCallbacks(&g_device);
+    if (SUCCEEDED(hr)) step = "CreateMasteringVoice", hr = out.xa->CreateMasteringVoice(&out.master);
+    if (SUCCEEDED(hr)) step = "CreateSourceVoice", hr = out.xa->CreateSourceVoice(&out.voice, &wf.Format);
+    if (FAILED(hr)) {
+        static HRESULT last = S_OK;  // once a second while there is no device: only a new code is logged
+        if (hr != last) LOGR("audio: %s failed (0x%08lX)", step, static_cast<unsigned long>(hr));
+        last = hr;
         Close(out);
         return std::nullopt;
     }
+    DescribeDevice();
     ApplyMatrix(out);
     return out;
 }
@@ -218,6 +283,21 @@ void Pump(Output& out, const std::function<void(float*, uint32_t)>& render) {
         }
         float* b = &bufs[(n % kSlots) * kFrames * kChannels];
         render(b, kFrames);
+        // local change (Jade Empire port): the log says when the game's mix first carries sound, and after 30 s
+        // how loud it has been and whether the device takes it, to tell a silent game from a silent PC
+        static float peak = 0;
+        static bool heard = false;
+        for (uint32_t i = 0; i < kFrames * kChannels; i++) peak = std::max(peak, std::abs(b[i]));
+        if (!heard && peak > 0.001f) {
+            heard = true;
+            LOGR("audio: the game's first sound reached the output");
+        }
+        if (n == 3000) {
+            XAUDIO2_VOICE_STATE played;
+            out.voice->GetState(&played, 0);
+            LOGR("audio: after 30 s the loudest sample was %.3f of full scale, the device has played %.1f s", peak,
+                 double(played.SamplesPlayed) / kRate);
+        }
         XAUDIO2_BUFFER xb{};
         xb.AudioBytes = kFrames * kChannels * sizeof(float);
         xb.pAudioData = reinterpret_cast<const BYTE*>(b);

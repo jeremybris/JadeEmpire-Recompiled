@@ -68,6 +68,10 @@ This is an early port. Only the opening area has been played; later areas are un
 - Widescreen keeps the HUD and menus in shape by rules tuned on the opening screens.
 - "Quit Game" in the pause menu closes the game instead of returning to the title screen.
 
+No sound? The game plays on Windows' default playback device. Check that it is the one you
+are listening on (Settings > System > Sound) and that "Jade Empire" is not muted in the volume
+mixer while the game runs. The "audio:" lines in the log name the device and its volume.
+
 To report a problem, describe where you were and attach logs\jadeempire.log:
 https://github.com/jeremybris/JadeEmpire-Recompiled/issues
 

@@ -131,6 +131,13 @@ D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `
 
 If something breaks, `logs\jadeempire.log` and a description of where you were are the useful things to report.
 
+### No sound
+
+The game plays on Windows' default playback device. Check that it is the one you are listening on (Settings >
+System > Sound), and that "Jade Empire" is not muted in the volume mixer while the game runs. The log's `audio:`
+lines name the device, its volume and mute state, the game's own mixer volume, and whether the game's sound
+reached the device; include them in a report.
+
 ## How it works
 
 - `jade/config/game.toml` tells the recompiler where the Xbox SDK's functions and data sit inside this exact
@@ -143,7 +150,7 @@ If something breaks, `logs\jadeempire.log` and a description of where you were a
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, always-passing bounding-box
-  visibility tests, empty-pattern directory listings, a verbose-log switch and a movable compiler folder.
+  visibility tests, empty-pattern directory listings, a verbose-log switch, sound device details in the log and a movable compiler folder.
 
 ### Developer tools
 

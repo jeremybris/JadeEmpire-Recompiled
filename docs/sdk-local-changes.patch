@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-02 15:12:42.248677300 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-02 17:56:11.468387500 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,7 +15,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-02 15:12:42.091711800 -0500
++++ sdk/runtime/app/app.h	2026-12-02 17:56:11.274132700 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -43,7 +43,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-02 15:12:42.112978600 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-02 17:56:11.283014900 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -66,9 +66,134 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
      Mode m = CachedOutput();
      return m.width * 2 >= m.height * 3;  // 3:2 or wider
  }
+diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
+--- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-02 17:56:11.399349100 -0500
+@@ -6,10 +6,17 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>
++#include <objbase.h>
+ #include <mmreg.h>
+ #include <xaudio2.h>
++// local change (Jade Empire port): for DescribeDevice
++#include <mmdeviceapi.h>
++#include <endpointvolume.h>
++#include <audiopolicy.h>
+ 
++#include <algorithm>
+ #include <atomic>
++#include <cmath>
+ #include <chrono>
+ #include <future>
+ #include <optional>
+@@ -167,18 +174,76 @@
+     out = Output{};
+ }
+ 
++// local change (Jade Empire port): the log names the device Windows plays this program on, with its volume and
++// mute state and this program's own in the volume mixer, so a "no sound" report can be told from a muted or
++// unexpected device. Nothing here changes what plays.
++void DescribeDevice() {
++    // PKEY_Device_FriendlyName: functiondiscoverykeys_devpkey.h defines rather than declares it
++    static const PROPERTYKEY kFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
++    IMMDeviceEnumerator* devices = nullptr;
++    IMMDevice* device = nullptr;
++    HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
++                                  reinterpret_cast<void**>(&devices));
++    if (SUCCEEDED(hr)) hr = devices->GetDefaultAudioEndpoint(eRender, eConsole, &device);
++    if (FAILED(hr)) {
++        LOGR("audio: no default playback device (0x%08lX)", static_cast<unsigned long>(hr));
++        if (devices) devices->Release();
++        return;
++    }
++    char name[256] = "unnamed";
++    IPropertyStore* props = nullptr;
++    if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &props))) {
++        PROPVARIANT v;
++        PropVariantInit(&v);
++        if (SUCCEEDED(props->GetValue(kFriendlyName, &v)) && v.vt == VT_LPWSTR && v.pwszVal)
++            WideCharToMultiByte(CP_UTF8, 0, v.pwszVal, -1, name, sizeof(name), nullptr, nullptr);
++        PropVariantClear(&v);
++        props->Release();
++    }
++    float level = -1;
++    BOOL muted = FALSE;
++    IAudioEndpointVolume* volume = nullptr;
++    if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&volume)))) {
++        volume->GetMasterVolumeLevelScalar(&level);
++        volume->GetMute(&muted);
++        volume->Release();
++    }
++    LOGR("audio: default playback device \"%s\", volume %d%%%s", name, int(level * 100 + 0.5f), muted ? ", MUTED" : "");
++    // this program's entry in the Windows volume mixer
++    IAudioSessionManager* sessions = nullptr;
++    ISimpleAudioVolume* own = nullptr;
++    if (SUCCEEDED(device->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&sessions))) &&
++        SUCCEEDED(sessions->GetSimpleAudioVolume(nullptr, FALSE, &own))) {
++        float own_level = -1;
++        BOOL own_muted = FALSE;
++        own->GetMasterVolume(&own_level);
++        own->GetMute(&own_muted);
++        LOGR("audio: this program in the volume mixer, volume %d%%%s", int(own_level * 100 + 0.5f), own_muted ? ", MUTED" : "");
++        own->Release();
++    }
++    if (sessions) sessions->Release();
++    device->Release();
++    devices->Release();
++}
++
+ std::optional<Output> Open() {
+     g_device.lost = false;
+     Output out;
+     WAVEFORMATEXTENSIBLE wf = MixFormat();
+-    bool ok = SUCCEEDED(XAudio2Create(&out.xa, 0, XAUDIO2_DEFAULT_PROCESSOR));
+-    ok = ok && SUCCEEDED(out.xa->RegisterForCallbacks(&g_device));
+-    ok = ok && SUCCEEDED(out.xa->CreateMasteringVoice(&out.master));
+-    ok = ok && SUCCEEDED(out.xa->CreateSourceVoice(&out.voice, &wf.Format));
+-    if (!ok) {
++    // local change (Jade Empire port): the step that failed and its code go to the log
++    const char* step = "XAudio2Create";
++    HRESULT hr = XAudio2Create(&out.xa, 0, XAUDIO2_DEFAULT_PROCESSOR);
++    if (SUCCEEDED(hr)) step = "RegisterForCallbacks", hr = out.xa->RegisterForCallbacks(&g_device);
++    if (SUCCEEDED(hr)) step = "CreateMasteringVoice", hr = out.xa->CreateMasteringVoice(&out.master);
++    if (SUCCEEDED(hr)) step = "CreateSourceVoice", hr = out.xa->CreateSourceVoice(&out.voice, &wf.Format);
++    if (FAILED(hr)) {
++        static HRESULT last = S_OK;  // once a second while there is no device: only a new code is logged
++        if (hr != last) LOGR("audio: %s failed (0x%08lX)", step, static_cast<unsigned long>(hr));
++        last = hr;
+         Close(out);
+         return std::nullopt;
+     }
++    DescribeDevice();
+     ApplyMatrix(out);
+     return out;
+ }
+@@ -218,6 +283,21 @@
+         }
+         float* b = &bufs[(n % kSlots) * kFrames * kChannels];
+         render(b, kFrames);
++        // local change (Jade Empire port): the log says when the game's mix first carries sound, and after 30 s
++        // how loud it has been and whether the device takes it, to tell a silent game from a silent PC
++        static float peak = 0;
++        static bool heard = false;
++        for (uint32_t i = 0; i < kFrames * kChannels; i++) peak = std::max(peak, std::abs(b[i]));
++        if (!heard && peak > 0.001f) {
++            heard = true;
++            LOGR("audio: the game's first sound reached the output");
++        }
++        if (n == 3000) {
++            XAUDIO2_VOICE_STATE played;
++            out.voice->GetState(&played, 0);
++            LOGR("audio: after 30 s the loudest sample was %.3f of full scale, the device has played %.1f s", peak,
++                 double(played.SamplesPlayed) / kRate);
++        }
+         XAUDIO2_BUFFER xb{};
+         xb.AudioBytes = kFrames * kChannels * sizeof(float);
+         xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-02 15:12:42.201954800 -0500
++++ sdk/runtime/core/log.cpp	2026-12-02 17:56:11.390922400 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -85,7 +210,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 15:12:42.163876000 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 17:56:11.339874200 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -158,7 +283,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 15:12:42.177557900 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 17:56:11.370022800 -0500
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -196,7 +321,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 15:12:42.177557900 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 17:56:11.356252800 -0500
 @@ -817,7 +817,7 @@
  
  // the host texture of a new target, at render scale or the extension's
@@ -303,7 +428,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-02 15:12:42.176946600 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-02 17:56:11.353697600 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -374,7 +499,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-02 15:12:42.186175900 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-02 17:56:11.376885100 -0500
 @@ -80,6 +80,29 @@
      virtual std::string Output() const;
  };
@@ -407,7 +532,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 15:12:42.170617600 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 17:56:11.349697400 -0500
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -445,7 +570,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-02 15:12:42.129624200 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-02 17:56:11.300675300 -0500
 @@ -635,6 +635,9 @@
          return kInvalidParameter;
      }
@@ -458,7 +583,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 15:12:42.150053700 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 17:56:11.321505000 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
