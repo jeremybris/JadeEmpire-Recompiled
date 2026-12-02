@@ -30,12 +30,24 @@ Everything past the first area is untested. Expect bugs; see [Known issues](#kno
 - A disc image (`.iso`) of **Jade Empire (USA, Europe) (En,Es,It)** for the original Xbox, from your own disc.
   A full disc dump or a game-partition image both work. The installer checks that `default.xbe` has SHA-256
   `D1621D33B8F4F5E2134DAB1B9211F1DFEA7C9216F66D31E6036057E34824052E`; other releases are refused.
-- Build tools (the installer checks for them and prints the `winget` command for any that are missing):
+- To build from source, build tools (the installer checks for them and prints the `winget` command for any that are missing):
   - Visual Studio 2022 Build Tools with "Desktop development with C++"
   - LLVM / Clang
   - CMake 3.25+, Ninja, Git, Python 3
 
-## Install
+## Play a release (no build tools needed)
+
+1. Download `JadeEmpire-Recompiled-<version>.zip` from
+   [Releases](https://github.com/jeremybris/JadeEmpire-Recompiled/releases) and extract all of it into a folder
+   you can write to.
+2. Copy your disc image (`.iso`) into its `assets` folder.
+3. Start `JadeEmpire.exe`.
+
+The release contains no game code. On its first start the executable translates the game's code from your disc
+image with the compiler bundled in the zip; that takes a few minutes and happens once. The disc image must be the
+release named under Requirements. `README.txt` in the zip has the details.
+
+## Build from source
 
 1. Download or clone this repository into a folder with a **short path**, for example `C:\Games\JadeEmpire`.
    (The build fetches libraries with Git, which fails in deeply nested folders.)
@@ -128,7 +140,7 @@ If something breaks, `logs\jadeempire.log` and a description of where you were a
 
 `tools/` also has the scripts used while making the port: `capture.ps1` (saves the game's own final image at
 chosen moments, with scripted controller input), `burst.ps1` (rapid screen grabs), `sheet.ps1` / `sheet2.ps1`
-(contact sheets), `framediff.py`, `mkscript.py`, `xbeinfo.py` and `xiso.py`. Scripted input is read from the file
+(contact sheets), `package.ps1` (packs a player release), `framediff.py`, `mkscript.py`, `xbeinfo.py` and `xiso.py`. Scripted input is read from the file
 named by `JADE_INPUT_SCRIPT`; see `jade/src/common/pad_input.cpp`.
 
 ## Credits
