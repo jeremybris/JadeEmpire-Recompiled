@@ -170,6 +170,42 @@ void DrawMenu() {
     Help("Enlarges the game's low resolution art (logo, menu text, textures seen up close)\n"
          "with a sharper filter than the original smooth one.");
 
+    ImGui::SeparatorText("HDR");
+    {
+        int state = gpu::g_hdr_state.load();
+        bool can = state == gpu::kHdrOff || state == gpu::kHdrOn;
+        ImGui::BeginDisabled(!can && !gpu::g_hdr);
+        changed |= ImGui::Checkbox("HDR output", &gpu::g_hdr);
+        ImGui::EndDisabled();
+        Help("Shows the game in HDR on an HDR display.\n"
+             "The game's picture is 8-bit: its colours stay as they are, white is shown at the brightness set\n"
+             "below, and only the brightest parts (glow, fire, sky) are raised towards the peak brightness.\n"
+             "Needs HDR turned on in Windows (Settings > System > Display) and Direct3D 12 or Vulkan.");
+        const char* note = state == gpu::kHdrOn        ? "HDR is on."
+                           : state == gpu::kHdrOff     ? "This display is ready for HDR."
+                           : state == gpu::kHdrDisplayOff ? "HDR is turned off in Windows for this display."
+                                                       : "Not available with this renderer.";
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", note);
+        ImGui::BeginDisabled(!gpu::g_hdr);
+        int paper = int(std::clamp(gpu::g_hdr_paper, 80u, 500u));
+        if (ImGui::SliderInt("White brightness", &paper, 80, 500, "%d nits")) {
+            gpu::g_hdr_paper = uint32_t(std::clamp(paper, 80, 500));
+            changed = true;
+        }
+        Help("How bright the game's white is: the overall brightness of the picture.\n"
+             "Around 200 suits a normally lit room.");
+        int peak = int(gpu::g_hdr_peak ? gpu::g_hdr_peak : uint32_t(gpu::g_hdr_display_peak.load()));
+        peak = std::clamp(peak, 300, 4000);
+        if (ImGui::SliderInt("Peak brightness", &peak, 300, 4000, "%d nits")) {
+            gpu::g_hdr_peak = uint32_t(std::clamp(peak, 300, 4000));
+            changed = true;
+        }
+        Help("How bright the brightest highlights get. Starts at what the display reports as its peak.\n"
+             "Set it equal to the white brightness for no highlight boost.");
+        ImGui::EndDisabled();
+    }
+
     ImGui::SeparatorText("Other");
     changed |= ImGui::Checkbox("Show frame rate", &g_jade_show_fps);
     changed |= ImGui::Checkbox("Skip intro videos", &g_jade_skip_intro);

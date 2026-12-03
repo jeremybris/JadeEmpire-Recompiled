@@ -47,6 +47,7 @@ Choose "Video Settings" in the game's Options list, or press F1 at any time.
 Display mode, resolution, aspect ratio (4:3, Widescreen or Stretch), vertical sync, frame rate
 limit, render scale, anisotropic filtering, renderer, bloom quality (Off, Original, High,
 Very high), sharper enlarged textures (crisper logo and menu text; off by default),
+HDR output with white and peak brightness (needs HDR on in Windows; Direct3D 12 or Vulkan),
 frame rate counter, skip intro videos.
 "Save" keeps them in settings.toml beside the exe.
 

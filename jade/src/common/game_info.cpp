@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "gpu/shaders.h"
 
 void JadePadInput(int port, input::Pad& pad);  // pad_input.cpp: keyboard and scripted pad
 // gfx_menu.cpp: the in-game graphics menu (F1)
@@ -23,7 +24,9 @@ const app::GameInfo app::kGame = {
     .images = {{"default.xbe", "JadeEmpire"}},  // each recompiled xbe and its exe, for title launches
     .options = {{"aspect", nullptr, &g_jade_aspect}, {"show_fps", &g_jade_show_fps, nullptr},
                 {"skip_intro", &g_jade_skip_intro, nullptr}, {"sharp_textures", &g_jade_sharp, nullptr},
-                {"bloom_quality", nullptr, &g_jade_bloom}},                        // game settings kept in the settings file
+                {"bloom_quality", nullptr, &g_jade_bloom},
+                {"hdr", &gpu::g_hdr, nullptr}, {"hdr_white_nits", nullptr, &gpu::g_hdr_paper},
+                {"hdr_peak_nits", nullptr, &gpu::g_hdr_peak}},                        // game settings kept in the settings file
     .load = nullptr,                      // reads more from the settings file's toml::table
     .save = nullptr,                      // writes more into it
     .init = JadeApplySettings,                      // after the settings load, before the window and boot

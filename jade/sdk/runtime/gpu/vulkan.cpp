@@ -2825,6 +2825,8 @@ void VulkanBackend::DetectHdr() {
     hdr_display_ = found && desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
     paper_nits_ = SdrWhiteNits(mon);
     LOGR("Display HDR: %s, SDR white %.0f nits", hdr_display_ ? "on" : "off", paper_nits_);
+    // local change (Jade Empire port): for the HDR setting and its menu
+    if (found && desc.MaxLuminance > 0) g_hdr_display_peak = desc.MaxLuminance;
 }
 
 void VulkanBackend::ResizeSwap() {
@@ -3026,7 +3028,8 @@ void VulkanBackend::DrawHdr10Frame(Target* t, Image& bb) {
     Transition(out_[1], kReadOnly);
     SetBlitTarget(bb);
     const VkImageView views[kStages] = {out_[0].view, out_[1].view};
-    float c[4] = {paper_nits_};
+    float c[4];
+    HdrParams(paper_nits_, c);  // local change (Jade Empire port): the HDR setting
     DrawFullScreen(p, c, sizeof(c), views);
 }
 
@@ -3108,6 +3111,8 @@ void VulkanBackend::Present(const Surface& front) {
     }
     DetectHdr();
     ResizeSwap();
+    // local change (Jade Empire port): for the HDR setting's menu
+    g_hdr_state = !hdr_display_ ? kHdrDisplayOff : !hdr_out_ ? kHdrUnsupported : g_hdr ? kHdrOn : kHdrOff;
     Target* t = EnsureTarget(front, false);
     if (t && LatchCpuWrite(*t)) UploadTarget(*t, front);
     if (ramp_dirty_) UploadGammaRamp();

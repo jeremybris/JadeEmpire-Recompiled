@@ -102,6 +102,9 @@ Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
   Off gives the sharpest picture
 - Sharper enlarged textures (off by default): enlarges the game's low-resolution art, such as the logo and menu
   text, with a Catmull-Rom filter instead of the original bilinear one
+- HDR output (off by default), with white brightness and peak brightness in nits. Needs HDR turned on in Windows
+  and the Direct3D 12 or Vulkan renderer. The game's picture is 8-bit, so this is an HDR presentation of it: colours
+  and mid tones stay as they are, and only the brightest parts are raised towards the peak
 - Frame rate counter, skip intro videos
 
 D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `settings.toml`.
@@ -125,6 +128,8 @@ D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `
 - Objects are no longer skipped when hidden behind walls (a workaround for objects blinking out at a distance).
   The cause of the original problem is not understood.
 - Controller navigation inside the Recomp menu was only tested with the keyboard.
+- HDR output was checked by measuring the Direct3D 12 output on one HDR display (white at the set peak, mid tones
+  unchanged). On Vulkan it only ran without errors. Direct3D 11 has no HDR output.
 - The High and Very high bloom tiers were checked for stability and speed, not for how much better they look, and
   only on Direct3D 12.
 - The game's 2D art (logo, menu text) was made for 640x480 and looks coarse when enlarged. "Sharper enlarged
@@ -153,7 +158,7 @@ reached the device; include them in a report.
 - `jade/sdk/` is Xbox XBE Recomp at commit `4a07436` with local changes, each marked
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
-  scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, always-passing bounding-box
+  scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, HDR10 output for Direct3D 12 with highlight expansion for it and Vulkan, always-passing bounding-box
   visibility tests, empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, renaming
   of open files and a movable compiler folder.
 

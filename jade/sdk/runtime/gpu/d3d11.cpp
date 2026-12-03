@@ -1910,6 +1910,7 @@ void D3D11Backend::CountFps() {
 }
 
 void D3D11Backend::Present(const Surface& front) {
+    g_hdr_state = kHdrUnsupported;  // local change (Jade Empire port): the HDR setting is not made here
     PerfScope perf_present{g_perf.present};
     if (cap_.file) {
         FinishCapture(front);

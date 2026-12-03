@@ -425,6 +425,23 @@ private:
     ComPtr<ID3D12CommandQueue> queue_;
     ComPtr<IDXGISwapChain3> swap_;
     ComPtr<ID3D12Resource> bb_[kFrames];
+    // local change (Jade Empire port): the HDR setting (gpu::g_hdr). With it set and Windows HDR on for the window's
+    // display the swap chain is HDR10: the frame and the panel are drawn into out_[0] and out_[1], and
+    // kSdrHdr10Hlsl puts both into the back buffer.
+    ComPtr<IDXGIFactory4> hdr_factory_;  // one made before Windows HDR was switched no longer tells
+    HMONITOR hdr_mon_ = nullptr;
+    bool hdr_display_ = false;  // Windows HDR is on there
+    bool hdr_want_ = false;     // what the swap chain was last made for
+    bool hdr_out_ = false;      // the swap chain is HDR10
+    float paper_nits_ = kDefaultPaperNits;
+    ComPtr<ID3D12Resource> out_[2];
+    D3D12_RESOURCE_STATES out_state_[2] = {};
+    uint32_t out_w_ = 0, out_h_ = 0;
+    bool cap_hdr_ = false;  // a frame capture just ended: its HDR10 frame is saved too
+    void DetectHdr();
+    void SetSwapFormat(uint32_t w, uint32_t h, bool hdr);
+    bool EnsureOutTargets();
+    void DrawHdr10Frame(Target* t, D3D12_CPU_DESCRIPTOR_HANDLE back);
     ComPtr<ID3D12Fence> fence_;
     HANDLE event_ = nullptr;
     bool ready_ = false;  // Init got as far as ImGui's renderer
@@ -637,7 +654,7 @@ void D3D12Backend::CreateBackBufferViews() {
 void D3D12Backend::CreateHeaps() {
     srv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kSrvCount, true, srv_heap_);
     smp_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, kSamplerCount, true, smp_heap_);
-    rtv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kRtvCount + kFrames, false, rtv_heap_);
+    rtv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kRtvCount + kFrames + 2, false, rtv_heap_);  // + out_
     dsv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, kDsvCount, false, dsv_heap_);
     CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, true, ui_heap_);
     for (uint32_t i = kRtvCount; i-- > 0;) free_rtv_.push_back(i);
@@ -2289,21 +2306,114 @@ void D3D12Backend::ResizeSwap() {
     GetClientRect(hwnd, &rc);
     uint32_t w = std::max<LONG>(rc.right - rc.left, 1);
     uint32_t h = std::max<LONG>(rc.bottom - rc.top, 1);
-    if (w == bb_w_ && h == bb_h_) return;
+    bool hdr = g_hdr && hdr_display_;  // local change (Jade Empire port)
+    if (w == bb_w_ && h == bb_h_ && hdr == hdr_want_) return;
     Flush();
     for (auto& f : frames_) {
         if (f.fence) WaitFence(f.fence);
     }
-    for (auto& b : bb_) b.Reset();
-    swap_->ResizeBuffers(kFrames, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, tearing_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
-    CreateBackBufferViews();
+    SetSwapFormat(w, h, hdr);
     bb_w_ = w;
     bb_h_ = h;
+}
+
+// local change (Jade Empire port): HDR output, see hdr_out_
+void D3D12Backend::DetectHdr() {
+    HMONITOR mon = MonitorFromWindow(static_cast<HWND>(app::Window()), MONITOR_DEFAULTTONEAREST);
+    if (hdr_factory_ && mon == hdr_mon_ && hdr_factory_->IsCurrent()) return;
+    hdr_mon_ = mon;
+    if (!hdr_factory_ || !hdr_factory_->IsCurrent()) {
+        hdr_factory_.Reset();
+        CreateDXGIFactory2(0, IID_PPV_ARGS(&hdr_factory_));
+    }
+    DXGI_OUTPUT_DESC1 desc{};
+    bool found = hdr_factory_ && FindOutput(hdr_factory_.Get(), mon, desc);
+    hdr_display_ = found && desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    paper_nits_ = SdrWhiteNits(mon);
+    if (found && desc.MaxLuminance > 0) g_hdr_display_peak = desc.MaxLuminance;
+    LOGR("Display HDR: %s, SDR white %.0f nits, peak %.0f nits", hdr_display_ ? "on" : "off", paper_nits_,
+         found ? desc.MaxLuminance : 0.0f);
+}
+
+// the swap chain's buffers remade w x h, HDR10 when hdr and the swap chain can, else as they always were
+void D3D12Backend::SetSwapFormat(uint32_t w, uint32_t h, bool hdr) {
+    UINT flags = tearing_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    for (auto& b : bb_) b.Reset();
+    hdr_want_ = hdr;
+    hdr_out_ = false;
+    if (hdr) {
+        constexpr DXGI_COLOR_SPACE_TYPE kHdr10Space = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+        UINT support = 0;
+        hdr_out_ = SUCCEEDED(swap_->ResizeBuffers(kFrames, w, h, kHdr10Format, flags)) &&
+                   SUCCEEDED(swap_->CheckColorSpaceSupport(kHdr10Space, &support)) &&
+                   (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) &&
+                   SUCCEEDED(swap_->SetColorSpace1(kHdr10Space));
+        if (!hdr_out_) LOGE("d3d12: no HDR10 swap chain, staying with SDR");
+    }
+    if (!hdr_out_) {
+        swap_->ResizeBuffers(kFrames, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, flags);
+        swap_->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
+    }
+    CreateBackBufferViews();
+    LOGR("d3d12: swap chain %ux%u, %s", w, h, hdr_out_ ? "HDR10" : "SDR");
+}
+
+// the frame's and the panel's targets at the swap chain's size
+bool D3D12Backend::EnsureOutTargets() {
+    if (out_[1] && out_w_ == bb_w_ && out_h_ == bb_h_) return true;
+    D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
+    D3D12_RESOURCE_DESC td = Texture2DDesc(kBgra, bb_w_, bb_h_);
+    td.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+    D3D12_CLEAR_VALUE cv{};
+    cv.Format = kBgra;
+    for (int i = 0; i < 2; i++) {
+        if (out_[i]) CurrentFrame().garbage.push_back(out_[i]);
+        out_[i].Reset();
+        out_state_[i] = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        if (FAILED(dev_->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, out_state_[i], &cv,
+                                                 IID_PPV_ARGS(&out_[i])))) {
+            out_[0].Reset();
+            out_[1].Reset();
+            return false;
+        }
+        dev_->CreateRenderTargetView(out_[i].Get(), nullptr, Cpu(rtv_heap_.Get(), kRtvCount + kFrames + i, rtv_inc_));
+    }
+    out_w_ = bb_w_;
+    out_h_ = bb_h_;
+    return true;
+}
+
+// the frame and the panel each into a target of their own, then both into the back buffer
+void D3D12Backend::DrawHdr10Frame(Target* t, D3D12_CPU_DESCRIPTOR_HANDLE back) {
+    if (!EnsureOutTargets()) return;
+    const float clear[4] = {};
+    for (int i = 0; i < 2; i++) {
+        D3D12_CPU_DESCRIPTOR_HANDLE rh = Cpu(rtv_heap_.Get(), kRtvCount + kFrames + i, rtv_inc_);
+        Transition(out_[i].Get(), out_state_[i], D3D12_RESOURCE_STATE_RENDER_TARGET);
+        cl_->ClearRenderTargetView(rh, clear, 0, nullptr);
+        cl_->OMSetRenderTargets(1, &rh, FALSE, nullptr);
+        bound_rt_ = bound_ds_ = nullptr;
+        if (i == 0 && t) BlitFrame(*t);
+        if (i == 1) {
+            SetFullViewport(bb_w_, bb_h_);
+            RenderUi();
+        }
+    }
+    ID3D12DescriptorHeap* heaps[] = {srv_heap_.Get(), smp_heap_.Get()};  // the panel drew with its own
+    cl_->SetDescriptorHeaps(2, heaps);
+    cl_->SetGraphicsRootSignature(root_.Get());
+    for (int i = 0; i < 2; i++) Transition(out_[i].Get(), out_state_[i], D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    ID3D12Resource* const src[3] = {out_[0].Get(), out_[1].Get(), nullptr};
+    const DXGI_FORMAT fmt[3] = {kBgra, kBgra, kBgra};
+    float p[8] = {};
+    HdrParams(paper_nits_, p);
+    Pass(kSdrHdr10Hlsl, "psmain", kHdr10Format, back, bb_w_, bb_h_, src, fmt, p, -1);
 }
 
 void D3D12Backend::FinishCapture(const Surface& front) {
     CapStep(Surface{});
     if (Target* f = FindTarget(front, false)) CapSave(*f, "final");
+    cap_hdr_ = hdr_out_;  // local change (Jade Empire port)
     for (auto& t : cap_tex_) {
         char name[32];
         snprintf(name, sizeof(name), "tex_%08X", t.data);
@@ -2373,6 +2483,18 @@ void D3D12Backend::DrawFrame(Target* t, uint32_t bi) {
     D3D12_CPU_DESCRIPTOR_HANDLE rh = Cpu(rtv_heap_.Get(), kRtvCount + bi, rtv_inc_);
     float black[4] = {0, 0, 0, 1};
     cl_->ClearRenderTargetView(rh, black, 0, nullptr);
+    if (hdr_out_) {  // local change (Jade Empire port)
+        DrawHdr10Frame(t, rh);
+        if (cap_hdr_ && out_[1]) {
+            // what went in, and the back buffer as it is: 8 bits of its PQ encoded Rec.2020 values
+            cap_hdr_ = false;
+            CapSave({.res = out_[0].Get(), .state = &out_state_[0], .fmt = kBgra, .w = bb_w_, .h = bb_h_}, "hdr_frame");
+            CapSave({.res = out_[1].Get(), .state = &out_state_[1], .fmt = kBgra, .w = bb_w_, .h = bb_h_}, "hdr_panel");
+            CapSave({.res = bb_[bi].Get(), .state = &bs, .fmt = kHdr10Format, .w = bb_w_, .h = bb_h_}, "hdr_out");
+        }
+        Transition(bb_[bi].Get(), bs, D3D12_RESOURCE_STATE_PRESENT);
+        return;
+    }
     cl_->OMSetRenderTargets(1, &rh, FALSE, nullptr);
     bound_rt_ = bound_ds_ = nullptr;
     if (t) BlitFrame(*t);
@@ -2429,7 +2551,9 @@ void D3D12Backend::Present(const Surface& front) {
     } else if (g_capture.exchange(false) && CaptureOn()) {
         StartCapture(cap_);
     }
+    DetectHdr();  // local change (Jade Empire port)
     ResizeSwap();
+    g_hdr_state = !hdr_display_ ? kHdrDisplayOff : hdr_out_ ? kHdrOn : kHdrOff;
     Target* t = EnsureTarget(front, false);
     if (t && LatchCpuWrite(*t)) UploadTarget(*t, front);
     if (t) Resolve(*t);

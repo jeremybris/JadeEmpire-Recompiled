@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -97,6 +98,25 @@ inline float g_squeeze_2d = 1.0f;
 // screen) are enlarged with a Catmull-Rom filter instead of the sampler's bilinear one, which keeps edges crisper.
 // Goes to the pixel shaders as DrawConstants::ext[2]; see sharptap in shaders.cpp.
 inline bool g_sharp_magnify = false;
+// local change (Jade Empire port): HDR output. With g_hdr set and Windows HDR on for the window's display, the
+// Direct3D 12 and Vulkan renderers present an HDR10 frame made from the title's 8-bit one: decoded with a 2.2
+// gamma, white shown at g_hdr_paper nits and the brightest parts raised towards g_hdr_peak nits (0: the display's
+// own peak). See kSdrHdr10Hlsl. g_hdr_state and g_hdr_display_peak are what the renderer found, for a menu.
+inline bool g_hdr = false;
+inline uint32_t g_hdr_paper = 200;
+inline uint32_t g_hdr_peak = 0;
+enum : int { kHdrUnsupported, kHdrDisplayOff, kHdrOff, kHdrOn };  // renderer can't, Windows HDR off, setting off, shown
+inline std::atomic<int> g_hdr_state{kHdrUnsupported};
+inline std::atomic<float> g_hdr_display_peak{1000.0f};
+// kSdrHdr10Hlsl's four numbers for the display's SDR white, which is what an unset g_hdr shows SDR at
+inline void HdrParams(float sdr_white, float out[4]) {
+    float paper = g_hdr ? float(g_hdr_paper) : sdr_white;
+    float peak = g_hdr_peak ? float(g_hdr_peak) : g_hdr_display_peak.load();
+    out[0] = paper;
+    out[1] = g_hdr ? (peak > paper ? peak : paper) : paper;
+    out[2] = g_hdr ? 1.0f : 0.0f;
+    out[3] = 0;
+}
 inline float g_small_target_boost = 1.0f;
 inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
     if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;

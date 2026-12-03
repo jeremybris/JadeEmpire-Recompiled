@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-03 07:45:30.588254600 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-03 08:02:07.912086700 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,7 +15,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-03 07:45:29.997932900 -0500
++++ sdk/runtime/app/app.h	2026-12-03 08:02:07.751769500 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -43,7 +43,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/main.cpp
 --- up/runtime/app/main.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/main.cpp	2026-12-03 07:45:30.029871900 -0500
++++ sdk/runtime/app/main.cpp	2026-12-03 08:02:07.756769600 -0500
 @@ -12,6 +12,7 @@
  #include <algorithm>
  #include <chrono>
@@ -65,7 +65,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/ma
              LOGI("thread %X", t->id);
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-03 07:45:30.037318700 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-03 08:02:07.757777400 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -90,7 +90,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 07:45:30.352451800 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 08:02:07.848802900 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -215,7 +215,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-03 07:45:30.321372900 -0500
++++ sdk/runtime/core/log.cpp	2026-12-03 08:02:07.840796500 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -232,7 +232,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 07:45:30.201943700 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 08:02:07.810286500 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -305,7 +305,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 07:45:30.258932500 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 08:02:07.825291800 -0500
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -330,7 +330,15 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
-@@ -1941,7 +1941,9 @@
+@@ -1910,6 +1910,7 @@
+ }
+ 
+ void D3D11Backend::Present(const Surface& front) {
++    g_hdr_state = kHdrUnsupported;  // local change (Jade Empire port): the HDR setting is not made here
+     PerfScope perf_present{g_perf.present};
+     if (cap_.file) {
+         FinishCapture(front);
+@@ -1941,7 +1942,9 @@
  void D3D11Backend::ApplySettings() {
      if (texturedumper::Update()) pack_textures_.clear();
      float want = app::RenderScale(guest_h_);
@@ -343,8 +351,41 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 07:45:30.234793200 -0500
-@@ -817,7 +817,7 @@
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 08:02:07.818288500 -0500
+@@ -425,6 +425,23 @@
+     ComPtr<ID3D12CommandQueue> queue_;
+     ComPtr<IDXGISwapChain3> swap_;
+     ComPtr<ID3D12Resource> bb_[kFrames];
++    // local change (Jade Empire port): the HDR setting (gpu::g_hdr). With it set and Windows HDR on for the window's
++    // display the swap chain is HDR10: the frame and the panel are drawn into out_[0] and out_[1], and
++    // kSdrHdr10Hlsl puts both into the back buffer.
++    ComPtr<IDXGIFactory4> hdr_factory_;  // one made before Windows HDR was switched no longer tells
++    HMONITOR hdr_mon_ = nullptr;
++    bool hdr_display_ = false;  // Windows HDR is on there
++    bool hdr_want_ = false;     // what the swap chain was last made for
++    bool hdr_out_ = false;      // the swap chain is HDR10
++    float paper_nits_ = kDefaultPaperNits;
++    ComPtr<ID3D12Resource> out_[2];
++    D3D12_RESOURCE_STATES out_state_[2] = {};
++    uint32_t out_w_ = 0, out_h_ = 0;
++    bool cap_hdr_ = false;  // a frame capture just ended: its HDR10 frame is saved too
++    void DetectHdr();
++    void SetSwapFormat(uint32_t w, uint32_t h, bool hdr);
++    bool EnsureOutTargets();
++    void DrawHdr10Frame(Target* t, D3D12_CPU_DESCRIPTOR_HANDLE back);
+     ComPtr<ID3D12Fence> fence_;
+     HANDLE event_ = nullptr;
+     bool ready_ = false;  // Init got as far as ImGui's renderer
+@@ -637,7 +654,7 @@
+ void D3D12Backend::CreateHeaps() {
+     srv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kSrvCount, true, srv_heap_);
+     smp_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, kSamplerCount, true, smp_heap_);
+-    rtv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kRtvCount + kFrames, false, rtv_heap_);
++    rtv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kRtvCount + kFrames + 2, false, rtv_heap_);  // + out_
+     dsv_inc_ = CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, kDsvCount, false, dsv_heap_);
+     CreateHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, true, ui_heap_);
+     for (uint32_t i = kRtvCount; i-- > 0;) free_rtv_.push_back(i);
+@@ -817,7 +834,7 @@
  
  // the host texture of a new target, at render scale or the extension's
  bool D3D12Backend::CreateTargetResource(Target& t, const Surface& s) {
@@ -353,7 +394,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      if (ext_) ext_->MakeTarget(s, t.depth, t.gw, t.gh, sc, t.fmt);
      t.w = std::max(1u, uint32_t(std::lround(t.gw * sc)));
      t.h = std::max(1u, uint32_t(std::lround(t.gh * sc)));
-@@ -1129,6 +1129,49 @@
+@@ -1129,6 +1146,49 @@
      DrawFullScreen(EnsureBlitPipeline(o.rtv, o.over), cb.gpu, slot, si);
  }
  
@@ -403,7 +444,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
  ID3DBlob* D3D12Backend::Compile(const std::string& src, const char* entry, const char* profile, uint64_t& hash) {
      // one source can hold several entry points
      uint64_t profile_seed = Hash(profile, std::strlen(profile));
-@@ -1136,7 +1179,11 @@
+@@ -1136,7 +1196,11 @@
      hash = Hash(src.data(), src.size(), entry_seed);
      auto it = blobs_.find(hash);
      if (it != blobs_.end()) return it->second.Get();
@@ -416,7 +457,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      ComPtr<ID3DBlob> err;
      PerfScope perf_compile{g_perf.compile};
      g_perf.shaders++;
-@@ -1149,6 +1196,7 @@
+@@ -1149,6 +1213,7 @@
          return nullptr;
      }
      blobs_[hash] = code;
@@ -424,7 +465,126 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      return code.Get();
  }
  
-@@ -2292,10 +2340,9 @@
+@@ -2241,21 +2306,114 @@
+     GetClientRect(hwnd, &rc);
+     uint32_t w = std::max<LONG>(rc.right - rc.left, 1);
+     uint32_t h = std::max<LONG>(rc.bottom - rc.top, 1);
+-    if (w == bb_w_ && h == bb_h_) return;
++    bool hdr = g_hdr && hdr_display_;  // local change (Jade Empire port)
++    if (w == bb_w_ && h == bb_h_ && hdr == hdr_want_) return;
+     Flush();
+     for (auto& f : frames_) {
+         if (f.fence) WaitFence(f.fence);
+     }
+-    for (auto& b : bb_) b.Reset();
+-    swap_->ResizeBuffers(kFrames, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, tearing_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+-    CreateBackBufferViews();
++    SetSwapFormat(w, h, hdr);
+     bb_w_ = w;
+     bb_h_ = h;
+ }
+ 
++// local change (Jade Empire port): HDR output, see hdr_out_
++void D3D12Backend::DetectHdr() {
++    HMONITOR mon = MonitorFromWindow(static_cast<HWND>(app::Window()), MONITOR_DEFAULTTONEAREST);
++    if (hdr_factory_ && mon == hdr_mon_ && hdr_factory_->IsCurrent()) return;
++    hdr_mon_ = mon;
++    if (!hdr_factory_ || !hdr_factory_->IsCurrent()) {
++        hdr_factory_.Reset();
++        CreateDXGIFactory2(0, IID_PPV_ARGS(&hdr_factory_));
++    }
++    DXGI_OUTPUT_DESC1 desc{};
++    bool found = hdr_factory_ && FindOutput(hdr_factory_.Get(), mon, desc);
++    hdr_display_ = found && desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
++    paper_nits_ = SdrWhiteNits(mon);
++    if (found && desc.MaxLuminance > 0) g_hdr_display_peak = desc.MaxLuminance;
++    LOGR("Display HDR: %s, SDR white %.0f nits, peak %.0f nits", hdr_display_ ? "on" : "off", paper_nits_,
++         found ? desc.MaxLuminance : 0.0f);
++}
++
++// the swap chain's buffers remade w x h, HDR10 when hdr and the swap chain can, else as they always were
++void D3D12Backend::SetSwapFormat(uint32_t w, uint32_t h, bool hdr) {
++    UINT flags = tearing_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
++    for (auto& b : bb_) b.Reset();
++    hdr_want_ = hdr;
++    hdr_out_ = false;
++    if (hdr) {
++        constexpr DXGI_COLOR_SPACE_TYPE kHdr10Space = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
++        UINT support = 0;
++        hdr_out_ = SUCCEEDED(swap_->ResizeBuffers(kFrames, w, h, kHdr10Format, flags)) &&
++                   SUCCEEDED(swap_->CheckColorSpaceSupport(kHdr10Space, &support)) &&
++                   (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) &&
++                   SUCCEEDED(swap_->SetColorSpace1(kHdr10Space));
++        if (!hdr_out_) LOGE("d3d12: no HDR10 swap chain, staying with SDR");
++    }
++    if (!hdr_out_) {
++        swap_->ResizeBuffers(kFrames, w, h, DXGI_FORMAT_B8G8R8A8_UNORM, flags);
++        swap_->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
++    }
++    CreateBackBufferViews();
++    LOGR("d3d12: swap chain %ux%u, %s", w, h, hdr_out_ ? "HDR10" : "SDR");
++}
++
++// the frame's and the panel's targets at the swap chain's size
++bool D3D12Backend::EnsureOutTargets() {
++    if (out_[1] && out_w_ == bb_w_ && out_h_ == bb_h_) return true;
++    D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
++    D3D12_RESOURCE_DESC td = Texture2DDesc(kBgra, bb_w_, bb_h_);
++    td.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
++    D3D12_CLEAR_VALUE cv{};
++    cv.Format = kBgra;
++    for (int i = 0; i < 2; i++) {
++        if (out_[i]) CurrentFrame().garbage.push_back(out_[i]);
++        out_[i].Reset();
++        out_state_[i] = D3D12_RESOURCE_STATE_RENDER_TARGET;
++        if (FAILED(dev_->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, out_state_[i], &cv,
++                                                 IID_PPV_ARGS(&out_[i])))) {
++            out_[0].Reset();
++            out_[1].Reset();
++            return false;
++        }
++        dev_->CreateRenderTargetView(out_[i].Get(), nullptr, Cpu(rtv_heap_.Get(), kRtvCount + kFrames + i, rtv_inc_));
++    }
++    out_w_ = bb_w_;
++    out_h_ = bb_h_;
++    return true;
++}
++
++// the frame and the panel each into a target of their own, then both into the back buffer
++void D3D12Backend::DrawHdr10Frame(Target* t, D3D12_CPU_DESCRIPTOR_HANDLE back) {
++    if (!EnsureOutTargets()) return;
++    const float clear[4] = {};
++    for (int i = 0; i < 2; i++) {
++        D3D12_CPU_DESCRIPTOR_HANDLE rh = Cpu(rtv_heap_.Get(), kRtvCount + kFrames + i, rtv_inc_);
++        Transition(out_[i].Get(), out_state_[i], D3D12_RESOURCE_STATE_RENDER_TARGET);
++        cl_->ClearRenderTargetView(rh, clear, 0, nullptr);
++        cl_->OMSetRenderTargets(1, &rh, FALSE, nullptr);
++        bound_rt_ = bound_ds_ = nullptr;
++        if (i == 0 && t) BlitFrame(*t);
++        if (i == 1) {
++            SetFullViewport(bb_w_, bb_h_);
++            RenderUi();
++        }
++    }
++    ID3D12DescriptorHeap* heaps[] = {srv_heap_.Get(), smp_heap_.Get()};  // the panel drew with its own
++    cl_->SetDescriptorHeaps(2, heaps);
++    cl_->SetGraphicsRootSignature(root_.Get());
++    for (int i = 0; i < 2; i++) Transition(out_[i].Get(), out_state_[i], D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
++    ID3D12Resource* const src[3] = {out_[0].Get(), out_[1].Get(), nullptr};
++    const DXGI_FORMAT fmt[3] = {kBgra, kBgra, kBgra};
++    float p[8] = {};
++    HdrParams(paper_nits_, p);
++    Pass(kSdrHdr10Hlsl, "psmain", kHdr10Format, back, bb_w_, bb_h_, src, fmt, p, -1);
++}
++
+ void D3D12Backend::FinishCapture(const Surface& front) {
+     CapStep(Surface{});
+     if (Target* f = FindTarget(front, false)) CapSave(*f, "final");
++    cap_hdr_ = hdr_out_;  // local change (Jade Empire port)
+     for (auto& t : cap_tex_) {
+         char name[32];
+         snprintf(name, sizeof(name), "tex_%08X", t.data);
+@@ -2292,10 +2450,9 @@
  
  void D3D12Backend::BlitFrame(Target& t) {
      // 16:9 when the console reports a widescreen display, else 4:3
@@ -436,7 +596,36 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
-@@ -2419,6 +2466,11 @@
+@@ -2326,6 +2483,18 @@
+     D3D12_CPU_DESCRIPTOR_HANDLE rh = Cpu(rtv_heap_.Get(), kRtvCount + bi, rtv_inc_);
+     float black[4] = {0, 0, 0, 1};
+     cl_->ClearRenderTargetView(rh, black, 0, nullptr);
++    if (hdr_out_) {  // local change (Jade Empire port)
++        DrawHdr10Frame(t, rh);
++        if (cap_hdr_ && out_[1]) {
++            // what went in, and the back buffer as it is: 8 bits of its PQ encoded Rec.2020 values
++            cap_hdr_ = false;
++            CapSave({.res = out_[0].Get(), .state = &out_state_[0], .fmt = kBgra, .w = bb_w_, .h = bb_h_}, "hdr_frame");
++            CapSave({.res = out_[1].Get(), .state = &out_state_[1], .fmt = kBgra, .w = bb_w_, .h = bb_h_}, "hdr_panel");
++            CapSave({.res = bb_[bi].Get(), .state = &bs, .fmt = kHdr10Format, .w = bb_w_, .h = bb_h_}, "hdr_out");
++        }
++        Transition(bb_[bi].Get(), bs, D3D12_RESOURCE_STATE_PRESENT);
++        return;
++    }
+     cl_->OMSetRenderTargets(1, &rh, FALSE, nullptr);
+     bound_rt_ = bound_ds_ = nullptr;
+     if (t) BlitFrame(*t);
+@@ -2382,7 +2551,9 @@
+     } else if (g_capture.exchange(false) && CaptureOn()) {
+         StartCapture(cap_);
+     }
++    DetectHdr();  // local change (Jade Empire port)
+     ResizeSwap();
++    g_hdr_state = !hdr_display_ ? kHdrDisplayOff : hdr_out_ ? kHdrOn : kHdrOff;
+     Target* t = EnsureTarget(front, false);
+     if (t && LatchCpuWrite(*t)) UploadTarget(*t, front);
+     if (t) Resolve(*t);
+@@ -2419,6 +2590,11 @@
      if (texturedumper::Update()) ReleasePackTextures();
      float want = app::RenderScale(guest_h_);
      bool remake = ext_ && ext_->Settings();
@@ -448,9 +637,59 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      if (std::fabs(want - scale_) > 1e-4f || remake) {
          Flush();
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu/pass_hlsl.h
+--- up/runtime/gpu/pass_hlsl.h	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/pass_hlsl.h	2026-12-03 08:02:07.820287800 -0500
+@@ -52,7 +52,11 @@
+ float4 psmain() : SV_Target { return colour; }
+ )";
+ 
+-// the frame with the panel over it into an HDR10 swap chain as Windows shows SDR: sRGB decoded, at its SDR white
++// the frame with the panel over it into an HDR10 swap chain. p0.z 0: as Windows shows SDR, sRGB decoded, at its SDR
++// white p0.x. local change (Jade Empire port): p0.z 1 is the HDR setting. Both are decoded with a 2.2 gamma, as an
++// SDR screen shows them, and white is p0.x nits; the frame's brightest parts are then raised towards p0.y nits. The
++// rise goes with the fourth power of a pixel's brightness (the mean of its luminance and its largest channel), so
++// mid tones stay where they were and only what was near white gets brighter. Nothing under the panel is raised.
+ inline constexpr const char* kSdrHdr10Hlsl = R"(
+ cbuffer P : register(b1) { float4 p0; };
+ Texture2D frame : register(t0);
+@@ -62,18 +66,28 @@
+     return float4(t * float2(2, -2) + float2(-1, 1), 0, 1);
+ }
+ static const float3x3 k709To2020 = {0.6274, 0.3293, 0.0433, 0.0691, 0.9195, 0.0114, 0.0164, 0.0880, 0.8956};
+-float3 to_linear(float3 c) { return lerp(c / 12.92, pow((c + 0.055) / 1.055, 2.4), step(0.04045, c)); }
++float3 to_linear(float3 c) {
++    if (p0.z > 0) return pow(saturate(c), 2.2);
++    return lerp(c / 12.92, pow((c + 0.055) / 1.055, 2.4), step(0.04045, c));
++}
+ float3 pq(float3 nits) {
+     float3 y = pow(saturate(nits / 10000), 0.1593017578125);
+     return pow((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y), 78.84375);
+ }
+-// p0.x: SDR white nits
+ float4 psmain(float4 pos : SV_Position) : SV_Target {
+     int3 px = int3(pos.xy, 0);
+-    float3 f = to_linear(frame.Load(px).rgb);
++    float3 c = frame.Load(px).rgb;
+     float4 u = ui.Load(px);
+-    float3 panel = to_linear(u.a > 0 ? u.rgb / u.a : 0);
+-    return float4(pq(mul(k709To2020, lerp(f, panel, u.a)) * p0.x), 1);
++    // the panel goes over the frame as it does on an SDR screen, before decoding: mixed after it, a dark
++    // translucent panel lets far more of the frame through
++    float3 f = to_linear(lerp(c, u.a > 0 ? u.rgb / u.a : 0, u.a));
++    if (p0.z > 0) {
++        float3 g = to_linear(c);
++        float v = saturate(0.5 * (dot(g, float3(0.2126, 0.7152, 0.0722)) + max(g.r, max(g.g, g.b))));
++        float v2 = v * v;
++        f *= 1 + (p0.y / p0.x - 1) * v2 * v2 * (1 - u.a);
++    }
++    return float4(pq(mul(k709To2020, f) * p0.x), 1);
+ }
+ )";
+ 
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-03 07:45:30.234793200 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-03 08:02:07.817287700 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -521,8 +760,14 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-03 07:45:30.273884000 -0500
-@@ -80,6 +80,29 @@
++++ sdk/runtime/gpu/shaders.h	2026-12-03 08:02:07.826291500 -0500
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <atomic>
+ #include <cstdint>
+ #include <string>
+ #include <vector>
+@@ -80,6 +81,48 @@
      virtual std::string Output() const;
  };
  inline const ShaderHooks* g_shader_hooks = nullptr;
@@ -543,6 +788,25 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
 +// screen) are enlarged with a Catmull-Rom filter instead of the sampler's bilinear one, which keeps edges crisper.
 +// Goes to the pixel shaders as DrawConstants::ext[2]; see sharptap in shaders.cpp.
 +inline bool g_sharp_magnify = false;
++// local change (Jade Empire port): HDR output. With g_hdr set and Windows HDR on for the window's display, the
++// Direct3D 12 and Vulkan renderers present an HDR10 frame made from the title's 8-bit one: decoded with a 2.2
++// gamma, white shown at g_hdr_paper nits and the brightest parts raised towards g_hdr_peak nits (0: the display's
++// own peak). See kSdrHdr10Hlsl. g_hdr_state and g_hdr_display_peak are what the renderer found, for a menu.
++inline bool g_hdr = false;
++inline uint32_t g_hdr_paper = 200;
++inline uint32_t g_hdr_peak = 0;
++enum : int { kHdrUnsupported, kHdrDisplayOff, kHdrOff, kHdrOn };  // renderer can't, Windows HDR off, setting off, shown
++inline std::atomic<int> g_hdr_state{kHdrUnsupported};
++inline std::atomic<float> g_hdr_display_peak{1000.0f};
++// kSdrHdr10Hlsl's four numbers for the display's SDR white, which is what an unset g_hdr shows SDR at
++inline void HdrParams(float sdr_white, float out[4]) {
++    float paper = g_hdr ? float(g_hdr_paper) : sdr_white;
++    float peak = g_hdr_peak ? float(g_hdr_peak) : g_hdr_display_peak.load();
++    out[0] = paper;
++    out[1] = g_hdr ? (peak > paper ? peak : paper) : paper;
++    out[2] = g_hdr ? 1.0f : 0.0f;
++    out[3] = 0;
++}
 +inline float g_small_target_boost = 1.0f;
 +inline float SmallTargetBoost(uint32_t gw, uint32_t guest_w, bool depth) {
 +    if (depth || g_small_target_boost <= 1.0f || !gw || gw >= guest_w) return 1.0f;
@@ -554,7 +818,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 07:45:30.218864600 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 08:02:07.814288900 -0500
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -567,7 +831,24 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      ImageDesc d{t.depth ? kDepthVk : Vk(t.fmt), t.w, t.h, t.depth ? kDepthUsage : kColorUsage};
      if (!CreateImage(d, t.img)) return false;
      ClearWhole(t.img, t.depth);
-@@ -3031,10 +3032,9 @@
+@@ -2824,6 +2825,8 @@
+     hdr_display_ = found && desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+     paper_nits_ = SdrWhiteNits(mon);
+     LOGR("Display HDR: %s, SDR white %.0f nits", hdr_display_ ? "on" : "off", paper_nits_);
++    // local change (Jade Empire port): for the HDR setting and its menu
++    if (found && desc.MaxLuminance > 0) g_hdr_display_peak = desc.MaxLuminance;
+ }
+ 
+ void VulkanBackend::ResizeSwap() {
+@@ -3025,16 +3028,16 @@
+     Transition(out_[1], kReadOnly);
+     SetBlitTarget(bb);
+     const VkImageView views[kStages] = {out_[0].view, out_[1].view};
+-    float c[4] = {paper_nits_};
++    float c[4];
++    HdrParams(paper_nits_, c);  // local change (Jade Empire port): the HDR setting
+     DrawFullScreen(p, c, sizeof(c), views);
+ }
  
  void VulkanBackend::BlitFrame(Target& t) {
      // 16:9 when the console reports a widescreen display, else 4:3
@@ -579,7 +860,16 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      float vw = std::min(w, h * aspect);
      float vh = vw / aspect;
      float uv[4] = {0, 0, 1, 1};
-@@ -3143,7 +3143,9 @@
+@@ -3108,6 +3111,8 @@
+     }
+     DetectHdr();
+     ResizeSwap();
++    // local change (Jade Empire port): for the HDR setting's menu
++    g_hdr_state = !hdr_display_ ? kHdrDisplayOff : !hdr_out_ ? kHdrUnsupported : g_hdr ? kHdrOn : kHdrOff;
+     Target* t = EnsureTarget(front, false);
+     if (t && LatchCpuWrite(*t)) UploadTarget(*t, front);
+     if (ramp_dirty_) UploadGammaRamp();
+@@ -3143,7 +3148,9 @@
  void VulkanBackend::ApplySettings() {
      if (texturedumper::Update()) ReleasePackTextures();
      float want = app::RenderScale(guest_h_);
@@ -592,7 +882,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-03 07:45:30.102971400 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-03 08:02:07.776287800 -0500
 @@ -573,10 +573,27 @@
              std::string target = ReadAnsiString(in + 8);
              std::string host = ResolvePath(target, root);
@@ -635,7 +925,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 07:45:30.154851700 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 08:02:07.793289800 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
@@ -695,7 +985,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
 --- up/runtime/xdk/dsound.cpp	2026-12-02 15:12:29.855825900 -0500
-+++ sdk/runtime/xdk/dsound.cpp	2026-12-03 07:45:30.189567700 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-03 08:02:07.807289600 -0500
 @@ -230,6 +230,8 @@
      float volume = 1, headroom = 1;
      // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
