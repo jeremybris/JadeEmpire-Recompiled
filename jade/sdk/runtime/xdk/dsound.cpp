@@ -230,6 +230,8 @@ struct Voice {
     float volume = 1, headroom = 1;
     // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
     bool use_data = false;
+    // local change (Jade Empire port): the mix-in buffer this voice plays into (SetOutputBuffer), 0 for none
+    uint32_t out = 0;
     uint32_t voice_data[14] = {};
     uint8_t nbins = 0, bin[8] = {};
     int32_t bin_mb[32] = {};  // by mix bin
@@ -695,9 +697,39 @@ std::optional<Cursor> BufferFrame(Voice& v) {
 }
 
 // adds the voice to the bins, frames of kBins interleaved, its levels ramped across the block
+// local change (Jade Empire port): a voice given an output buffer also plays into that mix-in buffer, which the
+// library does by adding the buffer's submix bin to the voice's bins once a channel (DSOUND 5849 0x259841). The
+// buffer then plays that sum as a mono voice of its own: on its mix bins, at its levels and with its 3D placement.
+// XACT plays every positioned sound this way, its source being the mix-in buffer, and leaves the voice itself only
+// the reverb send, so without this such sounds had no direct path and were not heard. The voice's own level and
+// distance attenuation come first, as they scale all of its bins.
+Voice* Find(uint32_t obj);
+void AddOutputBuffer(const Voice& v, const Place& at, Gains& g, Place& heard) {
+    const Voice* o = v.out ? Find(v.out) : nullptr;
+    if (!o || o == &v) return;
+    Place oat = Locate(*o);
+    Gains og = Levels(*o, oat);  // the buffer's first channel row is the sum's, and its ears when it is placed
+    float send = v.volume * v.headroom * (at.on ? at.att : 1.0f);
+    uint32_t channels = std::min<uint32_t>(v.channels, kMaxChannels);
+    bool ears = oat.on && o->channels == 1 && v.channels == 1;
+    for (uint32_t b = 0; b < kBins; b++) {
+        float both = og.bin[kLeftEar][b] + og.bin[kRightEar][b];
+        for (uint32_t c = 0; c < channels; c++) g.bin[c][b] += send * (og.bin[0][b] + (ears ? 0.0f : both));
+        if (ears) {
+            g.bin[kLeftEar][b] += send * og.bin[kLeftEar][b];
+            g.bin[kRightEar][b] += send * og.bin[kRightEar][b];
+        }
+    }
+    if (oat.on) heard = oat;
+}
+
 void MixVoice(Voice& v, float* bins, uint32_t frames) {
     Place at = Locate(v);
     Gains target = Levels(v, at);
+    AddOutputBuffer(v, at, target, at);
+    for (auto& row : target.bin)
+        for (float& gain : row)
+            if (!std::isfinite(gain)) gain = 0;
     float itd = Itd(at.azimuth);
     if (!v.has_gain) {
         v.gain = target;
@@ -1330,7 +1362,10 @@ BUFFER(SetRolloffCurve, 4) {
     for (uint32_t i = 0; a[1] && i < std::min<uint32_t>(a[2], 64); i++) v.curve.push_back(F32(R32(a[1] + i * 4)));
     return 0;
 }
-BUFFER(SetOutputBuffer, 2) { return 0; }  // the voice keeps its own mix bins
+BUFFER(SetOutputBuffer, 2) {  // local change (Jade Empire port): see AddOutputBuffer
+    v.out = a[1];
+    return 0;
+}
 BUFFER(AddRef, 1) { return uint32_t(++v.refs); }
 BUFFER(GetVoiceProperties, 2) {
     WriteVoiceProps(v, a[1]);
@@ -1491,7 +1526,10 @@ STREAM(SetFrequency, 2) {
     return 0;
 }
 STREAM(SetFilter, 2) { return 0; }
-STREAM(SetOutputBuffer, 2) { return 0; }  // the voice keeps its own mix bins
+STREAM(SetOutputBuffer, 2) {  // local change (Jade Empire port): see AddOutputBuffer
+    v.out = a[1];
+    return 0;
+}
 STREAM(GetVoiceProperties, 2) {
     WriteVoiceProps(v, a[1]);
     return 0;

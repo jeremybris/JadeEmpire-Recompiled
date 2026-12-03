@@ -151,3 +151,22 @@ X86_FUNC(sub_00147D20) {
     if (!g_jade_bloom) kernel::W32(ctx.esp + 4, kernel::R32(ctx.esp + 4) & ~kBloomPass);
     __imp__sub_00147D20(ctx, base);
 }
+
+// ---- Short sound effects --------------------------------------------------------------------------------------------
+// XACT plays every wave of the game's sound banks through a stream it feeds from the bank's file with overlapped
+// reads, two packets at a time (0x2E2AF1 reads a packet, 0x2E282B hands finished reads to the stream). A wave that
+// fits in one packet, as footsteps, blows and most other effects do, is read whole by the first packet; the second
+// finds nothing left and asks 0x2DDE00 whether any read is still in flight, and clears the track's "feeding" flag
+// when none is. On the console the first read, issued a moment before, is always still pending there. Here file
+// reads finish at once, so the answer was "none", the flag went, and the packet that had just been read was never
+// handed over: every short effect was silent while music, voices and ambience (long waves) played.
+// 0x2DDE00 (the track's packet table in ecx; two 32 byte entries from +0x10, state at +8 where 0xAAAA is "read, not
+// yet handed to the stream") therefore also answers yes while such a packet waits.
+X86_EXTERN_FUNC(__imp__sub_002DDE00);
+X86_FUNC(sub_002DDE00) {
+    constexpr uint32_t kRead = 0xAAAA;
+    uint32_t packets = ctx.ecx;
+    __imp__sub_002DDE00(ctx, base);
+    for (uint32_t i = 0; i < 2 && !ctx.eax; i++)
+        if (kernel::R32(packets + 0x10 + i * 0x20 + 8) == kRead) ctx.eax = 1;
+}

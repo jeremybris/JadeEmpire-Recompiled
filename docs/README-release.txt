@@ -54,6 +54,7 @@ frame rate counter, skip intro videos.
 WHERE THINGS ARE
 
   hdd\E\UDATA\4d53006d\ .. your save games
+  hdd\Z\ ................. the game's own cache, about 430 MB (safe to delete)
   settings.toml .......... your settings
   logs\jadeempire.log .... the log of the last run
   shadercache\ ........... compiled shaders (safe to delete)

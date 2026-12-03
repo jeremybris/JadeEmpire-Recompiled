@@ -115,6 +115,9 @@ D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `
 ## Known issues
 
 - Only the first area has been played. Later areas, mini-games and many menus are untested.
+- Positioned sound effects (footsteps, blows) play since v0.3.2, but their loudness and placement have not been
+  compared with a console.
+- The game keeps copies of its sound banks in `hdd\Z` (about 430 MB). It is a cache and safe to delete.
 - The game was made for 30 frames a second. It has been run at 60; higher limits are offered but unchecked for game
   speed problems.
 - Widescreen's handling of the 2D layer is a set of heuristics tuned on the opening screens and tested on
@@ -144,13 +147,15 @@ reached the device; include them in a report.
   executable. About 60 of the addresses, and the register conventions of the link-time-optimised Direct3D
   functions, were worked out by hand from the disassembly; each has a comment saying how.
 - `jade/src/game/hooks.cpp` replaces a few functions of the game: GPU tile helpers that have no hardware to talk
-  to, the wait for visibility-test results, the camera's aspect ratio, quitting, and the intro videos.
+  to, the wait for visibility-test results, the camera's aspect ratio, quitting, the intro videos, and a timing assumption in the sound engine that dropped
+  every short sound effect.
 - `jade/src/common/` holds the keyboard controls and the Recomp menu.
 - `jade/sdk/` is Xbox XBE Recomp at commit `4a07436` with local changes, each marked
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, always-passing bounding-box
-  visibility tests, empty-pattern directory listings, a verbose-log switch, sound device details in the log and a movable compiler folder.
+  visibility tests, empty-pattern directory listings, a verbose-log switch, sound device details in the log, sounds played through mix-in (output) buffers, renaming
+  of open files and a movable compiler folder.
 
 ### Developer tools
 

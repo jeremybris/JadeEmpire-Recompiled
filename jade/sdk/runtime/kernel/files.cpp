@@ -573,10 +573,27 @@ KERNEL_EXPORT(226, NtSetInformationFile, 5) {
             std::string target = ReadAnsiString(in + 8);
             std::string host = ResolvePath(target, root);
             if (host.empty()) return kObjectPathNotFound;
-            if (f->fp) std::fflush(f->fp);
+            // local change (Jade Empire port): Windows does not rename a file the C runtime holds open, so the
+            // handle's stream is closed for the rename and opened again at the same place. The game moves each
+            // sound bank it copied to its cache drive this way (z:\filecache.tmp to z:\sound\<bank>.xwb); with the
+            // move refused the banks never arrived and their sounds (footsteps, blows) did not play.
+            std::lock_guard<std::mutex> lock(f->io);
+            long long at = 0;
+            bool open = f->fp != nullptr;
+            if (open) {
+                at = _ftelli64(f->fp);
+                std::fclose(f->fp);
+                f->fp = nullptr;
+            }
             fs::rename(f->host, host, ec);
+            if (ec) LOGW("NtSetInformationFile: cannot rename %s to %s: %s", f->host.string().c_str(), host.c_str(), ec.message().c_str());
+            else f->host = host;
+            if (open) {
+                f->fp = std::fopen(f->host.string().c_str(), "r+b");
+                if (!f->fp) f->fp = std::fopen(f->host.string().c_str(), "rb");
+                if (f->fp) _fseeki64(f->fp, at, SEEK_SET);
+            }
             if (ec) return kAccessDenied;
-            f->host = host;
             break;
         }
         case 4:  // basic, times and attributes are not kept

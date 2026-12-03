@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-02 17:56:11.468387500 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-02 19:22:23.784767200 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,7 +15,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-02 17:56:11.274132700 -0500
++++ sdk/runtime/app/app.h	2026-12-02 19:22:23.581120700 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -43,7 +43,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-02 17:56:11.283014900 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-02 19:22:23.591635800 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -68,7 +68,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-02 17:56:11.399349100 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-02 19:22:23.720008500 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -193,7 +193,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-02 17:56:11.390922400 -0500
++++ sdk/runtime/core/log.cpp	2026-12-02 19:22:23.711490300 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -210,7 +210,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 17:56:11.339874200 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 19:22:23.654756800 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -283,7 +283,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 17:56:11.370022800 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 19:22:23.686467700 -0500
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -321,7 +321,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 17:56:11.356252800 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 19:22:23.674954800 -0500
 @@ -817,7 +817,7 @@
  
  // the host texture of a new target, at render scale or the extension's
@@ -428,7 +428,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-02 17:56:11.353697600 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-02 19:22:23.668443000 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -499,7 +499,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-02 17:56:11.376885100 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-02 19:22:23.693971700 -0500
 @@ -80,6 +80,29 @@
      virtual std::string Output() const;
  };
@@ -532,7 +532,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 17:56:11.349697400 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 19:22:23.664933500 -0500
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -570,8 +570,38 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-02 17:56:11.300675300 -0500
-@@ -635,6 +635,9 @@
++++ sdk/runtime/kernel/files.cpp	2026-12-02 19:22:23.617186500 -0500
+@@ -573,10 +573,27 @@
+             std::string target = ReadAnsiString(in + 8);
+             std::string host = ResolvePath(target, root);
+             if (host.empty()) return kObjectPathNotFound;
+-            if (f->fp) std::fflush(f->fp);
++            // local change (Jade Empire port): Windows does not rename a file the C runtime holds open, so the
++            // handle's stream is closed for the rename and opened again at the same place. The game moves each
++            // sound bank it copied to its cache drive this way (z:\filecache.tmp to z:\sound\<bank>.xwb); with the
++            // move refused the banks never arrived and their sounds (footsteps, blows) did not play.
++            std::lock_guard<std::mutex> lock(f->io);
++            long long at = 0;
++            bool open = f->fp != nullptr;
++            if (open) {
++                at = _ftelli64(f->fp);
++                std::fclose(f->fp);
++                f->fp = nullptr;
++            }
+             fs::rename(f->host, host, ec);
++            if (ec) LOGW("NtSetInformationFile: cannot rename %s to %s: %s", f->host.string().c_str(), host.c_str(), ec.message().c_str());
++            else f->host = host;
++            if (open) {
++                f->fp = std::fopen(f->host.string().c_str(), "r+b");
++                if (!f->fp) f->fp = std::fopen(f->host.string().c_str(), "rb");
++                if (f->fp) _fseeki64(f->fp, at, SEEK_SET);
++            }
+             if (ec) return kAccessDenied;
+-            f->host = host;
+             break;
+         }
+         case 4:  // basic, times and attributes are not kept
+@@ -635,6 +652,9 @@
          return kInvalidParameter;
      }
      std::string pat = mask ? ReadAnsiString(mask) : "*";
@@ -583,7 +613,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 17:56:11.321505000 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 19:22:23.638218900 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
@@ -641,3 +671,79 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if ((m >= kArrayOffsets && m < kArrayFormatsEnd) || (m >= kArrayDraws && m < kInlineArray)) {
                  LOG_FIRST(16, "d3d: pushed commands draw from vertex arrays (method %04X), which is not run", m);
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
+diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
+--- up/runtime/xdk/dsound.cpp	2026-12-02 15:12:29.855825900 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-02 19:22:23.651243300 -0500
+@@ -230,6 +230,8 @@
+     float volume = 1, headroom = 1;
+     // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
+     bool use_data = false;
++    // local change (Jade Empire port): the mix-in buffer this voice plays into (SetOutputBuffer), 0 for none
++    uint32_t out = 0;
+     uint32_t voice_data[14] = {};
+     uint8_t nbins = 0, bin[8] = {};
+     int32_t bin_mb[32] = {};  // by mix bin
+@@ -695,9 +697,39 @@
+ }
+ 
+ // adds the voice to the bins, frames of kBins interleaved, its levels ramped across the block
++// local change (Jade Empire port): a voice given an output buffer also plays into that mix-in buffer, which the
++// library does by adding the buffer's submix bin to the voice's bins once a channel (DSOUND 5849 0x259841). The
++// buffer then plays that sum as a mono voice of its own: on its mix bins, at its levels and with its 3D placement.
++// XACT plays every positioned sound this way, its source being the mix-in buffer, and leaves the voice itself only
++// the reverb send, so without this such sounds had no direct path and were not heard. The voice's own level and
++// distance attenuation come first, as they scale all of its bins.
++Voice* Find(uint32_t obj);
++void AddOutputBuffer(const Voice& v, const Place& at, Gains& g, Place& heard) {
++    const Voice* o = v.out ? Find(v.out) : nullptr;
++    if (!o || o == &v) return;
++    Place oat = Locate(*o);
++    Gains og = Levels(*o, oat);  // the buffer's first channel row is the sum's, and its ears when it is placed
++    float send = v.volume * v.headroom * (at.on ? at.att : 1.0f);
++    uint32_t channels = std::min<uint32_t>(v.channels, kMaxChannels);
++    bool ears = oat.on && o->channels == 1 && v.channels == 1;
++    for (uint32_t b = 0; b < kBins; b++) {
++        float both = og.bin[kLeftEar][b] + og.bin[kRightEar][b];
++        for (uint32_t c = 0; c < channels; c++) g.bin[c][b] += send * (og.bin[0][b] + (ears ? 0.0f : both));
++        if (ears) {
++            g.bin[kLeftEar][b] += send * og.bin[kLeftEar][b];
++            g.bin[kRightEar][b] += send * og.bin[kRightEar][b];
++        }
++    }
++    if (oat.on) heard = oat;
++}
++
+ void MixVoice(Voice& v, float* bins, uint32_t frames) {
+     Place at = Locate(v);
+     Gains target = Levels(v, at);
++    AddOutputBuffer(v, at, target, at);
++    for (auto& row : target.bin)
++        for (float& gain : row)
++            if (!std::isfinite(gain)) gain = 0;
+     float itd = Itd(at.azimuth);
+     if (!v.has_gain) {
+         v.gain = target;
+@@ -1330,7 +1362,10 @@
+     for (uint32_t i = 0; a[1] && i < std::min<uint32_t>(a[2], 64); i++) v.curve.push_back(F32(R32(a[1] + i * 4)));
+     return 0;
+ }
+-BUFFER(SetOutputBuffer, 2) { return 0; }  // the voice keeps its own mix bins
++BUFFER(SetOutputBuffer, 2) {  // local change (Jade Empire port): see AddOutputBuffer
++    v.out = a[1];
++    return 0;
++}
+ BUFFER(AddRef, 1) { return uint32_t(++v.refs); }
+ BUFFER(GetVoiceProperties, 2) {
+     WriteVoiceProps(v, a[1]);
+@@ -1491,7 +1526,10 @@
+     return 0;
+ }
+ STREAM(SetFilter, 2) { return 0; }
+-STREAM(SetOutputBuffer, 2) { return 0; }  // the voice keeps its own mix bins
++STREAM(SetOutputBuffer, 2) {  // local change (Jade Empire port): see AddOutputBuffer
++    v.out = a[1];
++    return 0;
++}
+ STREAM(GetVoiceProperties, 2) {
+     WriteVoiceProps(v, a[1]);
+     return 0;
