@@ -517,8 +517,8 @@ public:
               float src_kx, float src_ky) override;
     void Present(const Surface& front) override;
     void Sync(uint32_t data, uint32_t size) override;
-    void SyncLate(uint32_t data) override;
-    bool DeliverLate(uint32_t data) override;
+    void SyncLate(uint32_t data, uint32_t size) override;
+    bool DeliverLate(uint32_t data, uint32_t size) override;
     void RecordLate(uint32_t data) override;
     // the GPU is idle after it: every report asked for so far is written, as a title waiting on one expects
     void Flush() override {
@@ -3203,9 +3203,10 @@ bool VulkanBackend::ReadBack(Image& src, uint32_t w, uint32_t h, std::vector<uin
 }
 
 // the CPU reads a surface the GPU drew: bring the pixels back
-void VulkanBackend::Sync(uint32_t data, uint32_t) {
+void VulkanBackend::Sync(uint32_t data, uint32_t size) {
     auto it = targets_.find(TargetMapKey(data, false));
     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
+    if (!ReadBackFits(it->second.gw, it->second.gh, size, data)) return;  // local change (Jade Empire port)
     PerfScope perf_sync{g_perf.sync};
     g_perf.syncs++;
     Target& t = it->second;
@@ -3226,14 +3227,16 @@ void VulkanBackend::Sync(uint32_t data, uint32_t) {
 
 // A NOOVERWRITE lock: the console reads whatever the GPU has finished, so a surface locked every frame gets the newest
 // finished copy (a frame or two old) and the CPU never waits on the GPU; one locked now and then still waits in Sync
-void VulkanBackend::SyncLate(uint32_t data) {
-    if (!DeliverLate(data)) Sync(data, 0);
+void VulkanBackend::SyncLate(uint32_t data, uint32_t size) {
+    if (!DeliverLate(data, size)) Sync(data, size);
     RecordLate(data);
 }
 
-bool VulkanBackend::DeliverLate(uint32_t data) {
+bool VulkanBackend::DeliverLate(uint32_t data, uint32_t size) {
     std::lock_guard lock(late_lock_);
     auto it = late_.find(data);
+    // local change (Jade Empire port): a copy of what the title has since freed is not delivered
+    if (it != late_.end() && !ReadBackFits(it->second.gw, it->second.gh, size, data)) return false;
     if (it == late_.end()) return false;
     Late& l = it->second;
     uint64_t done = Completed();

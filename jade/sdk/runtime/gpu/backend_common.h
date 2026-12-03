@@ -238,6 +238,9 @@ uint32_t CmpFunc(uint32_t v);
 DXGI_FORMAT HostFormat(Host h);
 uint8_t ShadowDepthKind(uint32_t format);
 uint32_t GuestPitch(uint32_t width);
+// local change (Jade Empire port): a gw x gh target written back to guest memory at data stays inside the size bytes
+// the title has there (0: unknown, fits). Says so in the log, a few times, when it does not.
+bool ReadBackFits(uint32_t gw, uint32_t gh, uint32_t size, uint32_t data);
 uint32_t SimpleState(const State& s, uint32_t method);
 TexKind TextureKind(const TextureDesc& d);
 void ReadStagePalette(const State& s, int stage, const TextureDesc& d, StagePalette& palette);

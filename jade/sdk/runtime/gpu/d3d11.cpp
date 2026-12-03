@@ -241,8 +241,8 @@ public:
               float src_kx, float src_ky) override;
     void Present(const Surface& front) override;
     void Sync(uint32_t data, uint32_t size) override;
-    void SyncLate(uint32_t data) override;
-    bool DeliverLate(uint32_t data) override;
+    void SyncLate(uint32_t data, uint32_t size) override;
+    bool DeliverLate(uint32_t data, uint32_t size) override;
     void RecordLate(uint32_t data) override;
     void Flush() override;
     void SetGamma(const uint8_t* ramp) override;
@@ -2005,9 +2005,10 @@ bool D3D11Backend::ReadBack(ID3D11Texture2D* res, uint32_t w, uint32_t h, std::v
 }
 
 // the CPU reads a surface the GPU drew: bring the pixels back
-void D3D11Backend::Sync(uint32_t data, uint32_t) {
+void D3D11Backend::Sync(uint32_t data, uint32_t size) {
     auto it = targets_.find(TargetMapKey(data, false));
     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
+    if (!ReadBackFits(it->second.gw, it->second.gh, size, data)) return;  // local change (Jade Empire port)
     PerfScope perf_sync{g_perf.sync};
     g_perf.syncs++;
     Target& t = it->second;
@@ -2027,14 +2028,16 @@ void D3D11Backend::Sync(uint32_t data, uint32_t) {
 
 // A NOOVERWRITE lock: the console reads whatever the GPU has finished, so a surface locked every frame gets the newest
 // finished copy (a frame or two old) and the CPU never waits on the GPU; one locked now and then still waits in Sync
-void D3D11Backend::SyncLate(uint32_t data) {
-    if (!DeliverLate(data)) Sync(data, 0);
+void D3D11Backend::SyncLate(uint32_t data, uint32_t size) {
+    if (!DeliverLate(data, size)) Sync(data, size);
     RecordLate(data);
 }
 
-bool D3D11Backend::DeliverLate(uint32_t data) {
+bool D3D11Backend::DeliverLate(uint32_t data, uint32_t size) {
     std::lock_guard lock(late_lock_);
     auto it = late_.find(data);
+    // local change (Jade Empire port): a copy of what the title has since freed is not delivered
+    if (it != late_.end() && !ReadBackFits(it->second.gw, it->second.gh, size, data)) return false;
     if (it == late_.end() || it->second.px.empty()) return false;
     Late& l = it->second;
     if (presents_seen_.load() - l.px_frame > uint64_t(kLateCopies) + 1) return false;

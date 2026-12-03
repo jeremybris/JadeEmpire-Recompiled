@@ -250,6 +250,18 @@ uint8_t ShadowDepthKind(uint32_t format) { return format == kFmtD16 || format ==
 // bytes per row of a 32 bit surface in guest memory, rounded to 64
 uint32_t GuestPitch(uint32_t width) { return (width * 4 + 63) & ~63u; }
 
+bool ReadBackFits(uint32_t gw, uint32_t gh, uint32_t size, uint32_t data) {
+    if (!size || !gw || !gh) return true;
+    uint64_t need = uint64_t(gh - 1) * GuestPitch(gw) + uint64_t(gw) * 4;
+    // the resource's own pitch may not be rounded as GuestPitch rounds it: that much is no misfit
+    if (need <= uint64_t(size) + uint64_t(gh) * 64) return true;
+    static std::atomic<int> said{0};
+    if (said.fetch_add(1) < 8) {
+        LOGR("gpu: a %u x %u image is not copied back to %08X, where the game now has %u bytes", gw, gh, data, size);
+    }
+    return false;
+}
+
 uint64_t MemSig(uint32_t data, uint32_t total) {
     const uint8_t* p = static_cast<const uint8_t*>(kernel::HostPtr(data));
     uint64_t sig = Hash(&total, sizeof(total));

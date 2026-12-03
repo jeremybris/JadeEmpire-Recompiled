@@ -415,6 +415,12 @@ HLE_STDCALL(D3DDevice_Release, 0) { return 1; }
 
 // synchronisation, the renderer never runs behind
 
+// local change (Jade Empire port): the bytes of a texture or surface, for Backend::Sync; 0 when its header tells none
+static uint32_t ResourceBytes(uint32_t res) {
+    gpu::TextureDesc d;
+    return gpu::Describe(res, d) ? gpu::TotalSize(d) : 0;
+}
+
 HLE_STDCALL(D3D_BlockOnResource, 1) {
     uint32_t res = a[0];
     if (res && g_backend) {
@@ -432,7 +438,7 @@ HLE_STDCALL(D3D_BlockOnResource, 1) {
                 }
                 LOGI("d3d: BlockOnResource on surface %08X, stack %08X %08X %08X %08X", data, code[0], code[1], code[2], code[3]);
             }
-            g_backend->Sync(data, 0);
+            g_backend->Sync(data, ResourceBytes(res));
         } else {
             g_backend->WaitResource(res);
         }
@@ -446,7 +452,7 @@ HLE_WRAP(Lock2DSurface, 6) {
     uint32_t res = a[0];
     if ((a[5] & 0x20) && res && g_backend) {  // D3DLOCK_NOOVERWRITE
         std::lock_guard<std::recursive_mutex> lock(g_lock);
-        g_backend->SyncLate(mem::VirtualFromPhysical(R32(res + 4)));
+        g_backend->SyncLate(mem::VirtualFromPhysical(R32(res + 4)), ResourceBytes(res));
     }
 }
 HLE_STDCALL(D3DResource_BlockUntilNotBusy, 1) {

@@ -31,12 +31,15 @@ public:
                       uint32_t dst_points_va, float src_kx, float src_ky) = 0;
     virtual void Present(const Surface& front) = 0;
     // the CPU is about to touch this resource's memory: write GPU results back first
+    // local change (Jade Empire port): size is the bytes of the resource the title has at that address now, 0 when
+    // unknown. A target remembered for the address that is larger than that is one the title freed, with something
+    // smaller in its place: writing it back would run over whatever follows (ReadBackFits).
     virtual void Sync(uint32_t data_va, uint32_t size) = 0;
     // a lock that does not wait for the GPU (NOOVERWRITE): a result a frame or two old is what the console gives too
-    virtual void SyncLate(uint32_t data_va) = 0;
+    virtual void SyncLate(uint32_t data_va, uint32_t size) = 0;
     // SyncLate in two for the render thread: DeliverLate (any thread) writes the newest finished copy to guest memory,
     // false when there is none recent; RecordLate (in order with the draws) starts a copy for a later lock
-    virtual bool DeliverLate(uint32_t) { return false; }
+    virtual bool DeliverLate(uint32_t, uint32_t) { return false; }
     virtual void RecordLate(uint32_t) {}
     virtual void Flush() = 0;
     virtual void SetGamma(const uint8_t* ramp /*3 x 256*/) = 0;

@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-03 08:02:07.912086700 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-03 16:33:43.376655200 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,7 +15,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-03 08:02:07.751769500 -0500
++++ sdk/runtime/app/app.h	2026-12-03 16:33:43.048606700 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -43,7 +43,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/main.cpp
 --- up/runtime/app/main.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/main.cpp	2026-12-03 08:02:07.756769600 -0500
++++ sdk/runtime/app/main.cpp	2026-12-03 16:33:43.061976500 -0500
 @@ -12,6 +12,7 @@
  #include <algorithm>
  #include <chrono>
@@ -65,7 +65,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/ma
              LOGI("thread %X", t->id);
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-03 08:02:07.757777400 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-03 16:33:43.064617900 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -90,7 +90,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 08:02:07.848802900 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 16:33:43.189328500 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -215,7 +215,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-03 08:02:07.840796500 -0500
++++ sdk/runtime/core/log.cpp	2026-12-03 16:33:43.181573500 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -230,10 +230,50 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      char msg[4096];
      va_list ap;
      va_start(ap, fmt);
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend.h sdk/runtime/gpu/backend.h
+--- up/runtime/gpu/backend.h	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/backend.h	2026-12-03 16:33:43.139674900 -0500
+@@ -31,12 +31,15 @@
+                       uint32_t dst_points_va, float src_kx, float src_ky) = 0;
+     virtual void Present(const Surface& front) = 0;
+     // the CPU is about to touch this resource's memory: write GPU results back first
++    // local change (Jade Empire port): size is the bytes of the resource the title has at that address now, 0 when
++    // unknown. A target remembered for the address that is larger than that is one the title freed, with something
++    // smaller in its place: writing it back would run over whatever follows (ReadBackFits).
+     virtual void Sync(uint32_t data_va, uint32_t size) = 0;
+     // a lock that does not wait for the GPU (NOOVERWRITE): a result a frame or two old is what the console gives too
+-    virtual void SyncLate(uint32_t data_va) = 0;
++    virtual void SyncLate(uint32_t data_va, uint32_t size) = 0;
+     // SyncLate in two for the render thread: DeliverLate (any thread) writes the newest finished copy to guest memory,
+     // false when there is none recent; RecordLate (in order with the draws) starts a copy for a later lock
+-    virtual bool DeliverLate(uint32_t) { return false; }
++    virtual bool DeliverLate(uint32_t, uint32_t) { return false; }
+     virtual void RecordLate(uint32_t) {}
+     virtual void Flush() = 0;
+     virtual void SetGamma(const uint8_t* ramp /*3 x 256*/) = 0;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 08:02:07.810286500 -0500
-@@ -406,6 +406,17 @@
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 16:33:43.126522200 -0500
+@@ -250,6 +250,18 @@
+ // bytes per row of a 32 bit surface in guest memory, rounded to 64
+ uint32_t GuestPitch(uint32_t width) { return (width * 4 + 63) & ~63u; }
+ 
++bool ReadBackFits(uint32_t gw, uint32_t gh, uint32_t size, uint32_t data) {
++    if (!size || !gw || !gh) return true;
++    uint64_t need = uint64_t(gh - 1) * GuestPitch(gw) + uint64_t(gw) * 4;
++    // the resource's own pitch may not be rounded as GuestPitch rounds it: that much is no misfit
++    if (need <= uint64_t(size) + uint64_t(gh) * 64) return true;
++    static std::atomic<int> said{0};
++    if (said.fetch_add(1) < 8) {
++        LOGR("gpu: a %u x %u image is not copied back to %08X, where the game now has %u bytes", gw, gh, data, size);
++    }
++    return false;
++}
++
+ uint64_t MemSig(uint32_t data, uint32_t total) {
+     const uint8_t* p = static_cast<const uint8_t*>(kernel::HostPtr(data));
+     uint64_t sig = Hash(&total, sizeof(total));
+@@ -406,6 +418,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
          k.zfunc = SimpleState(s, kMZFunc);
@@ -251,7 +291,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      }
      k.sten = s.rs[kRsStencilEnable] != 0;
      if (k.sten) {
-@@ -446,6 +457,23 @@
+@@ -446,6 +469,23 @@
  void FillSurfaceConstants(const State& s, GuestExtent size, DrawConstants& c) {
      c.surf[0] = float(size.w);
      c.surf[1] = float(size.h);
@@ -275,7 +315,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      c.surf[2] = 1.0f / s.zscale;
      Color(s.rs[kRsFogColor], c.fog_color);
      c.misc[0] = float(SimpleState(s, kMAlphaRef) & 0xFF);
-@@ -691,10 +719,25 @@
+@@ -691,10 +731,25 @@
      LONG y0 = LONG(s.viewport.y * sc);
      LONG x1 = LONG((s.viewport.x + s.viewport.w) * sc);
      LONG y1 = LONG((s.viewport.y + s.viewport.h) * sc);
@@ -303,9 +343,33 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
          y1 = std::min(y1, LONG(s.scissors[3] * sc));
      }
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.h sdk/runtime/gpu/backend_common.h
+--- up/runtime/gpu/backend_common.h	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/backend_common.h	2026-12-03 16:33:43.165295300 -0500
+@@ -238,6 +238,9 @@
+ DXGI_FORMAT HostFormat(Host h);
+ uint8_t ShadowDepthKind(uint32_t format);
+ uint32_t GuestPitch(uint32_t width);
++// local change (Jade Empire port): a gw x gh target written back to guest memory at data stays inside the size bytes
++// the title has there (0: unknown, fits). Says so in the log, a few times, when it does not.
++bool ReadBackFits(uint32_t gw, uint32_t gh, uint32_t size, uint32_t data);
+ uint32_t SimpleState(const State& s, uint32_t method);
+ TexKind TextureKind(const TextureDesc& d);
+ void ReadStagePalette(const State& s, int stage, const TextureDesc& d, StagePalette& palette);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 08:02:07.825291800 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 16:33:43.155655400 -0500
+@@ -241,8 +241,8 @@
+               float src_kx, float src_ky) override;
+     void Present(const Surface& front) override;
+     void Sync(uint32_t data, uint32_t size) override;
+-    void SyncLate(uint32_t data) override;
+-    bool DeliverLate(uint32_t data) override;
++    void SyncLate(uint32_t data, uint32_t size) override;
++    bool DeliverLate(uint32_t data, uint32_t size) override;
+     void RecordLate(uint32_t data) override;
+     void Flush() override;
+     void SetGamma(const uint8_t* ramp) override;
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -349,9 +413,52 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      ctx_->OMSetRenderTargets(0, nullptr, nullptr);
      targets_.clear();
      scale_ = want;
+@@ -2002,9 +2005,10 @@
+ }
+ 
+ // the CPU reads a surface the GPU drew: bring the pixels back
+-void D3D11Backend::Sync(uint32_t data, uint32_t) {
++void D3D11Backend::Sync(uint32_t data, uint32_t size) {
+     auto it = targets_.find(TargetMapKey(data, false));
+     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
++    if (!ReadBackFits(it->second.gw, it->second.gh, size, data)) return;  // local change (Jade Empire port)
+     PerfScope perf_sync{g_perf.sync};
+     g_perf.syncs++;
+     Target& t = it->second;
+@@ -2024,14 +2028,16 @@
+ 
+ // A NOOVERWRITE lock: the console reads whatever the GPU has finished, so a surface locked every frame gets the newest
+ // finished copy (a frame or two old) and the CPU never waits on the GPU; one locked now and then still waits in Sync
+-void D3D11Backend::SyncLate(uint32_t data) {
+-    if (!DeliverLate(data)) Sync(data, 0);
++void D3D11Backend::SyncLate(uint32_t data, uint32_t size) {
++    if (!DeliverLate(data, size)) Sync(data, size);
+     RecordLate(data);
+ }
+ 
+-bool D3D11Backend::DeliverLate(uint32_t data) {
++bool D3D11Backend::DeliverLate(uint32_t data, uint32_t size) {
+     std::lock_guard lock(late_lock_);
+     auto it = late_.find(data);
++    // local change (Jade Empire port): a copy of what the title has since freed is not delivered
++    if (it != late_.end() && !ReadBackFits(it->second.gw, it->second.gh, size, data)) return false;
+     if (it == late_.end() || it->second.px.empty()) return false;
+     Late& l = it->second;
+     if (presents_seen_.load() - l.px_frame > uint64_t(kLateCopies) + 1) return false;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 08:02:07.818288500 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 16:33:43.147302000 -0500
+@@ -201,8 +201,8 @@
+     void Present(const Surface& front) override;
+     void WaitGpuFrame(uint64_t n) override;
+     void Sync(uint32_t data, uint32_t size) override;
+-    void SyncLate(uint32_t data) override;
+-    bool DeliverLate(uint32_t data) override;
++    void SyncLate(uint32_t data, uint32_t size) override;
++    bool DeliverLate(uint32_t data, uint32_t size) override;
+     void RecordLate(uint32_t data) override;
+     void Flush() override;
+     void SetGamma(const uint8_t* ramp) override;
 @@ -425,6 +425,23 @@
      ComPtr<ID3D12CommandQueue> queue_;
      ComPtr<IDXGISwapChain3> swap_;
@@ -637,9 +744,41 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      if (std::fabs(want - scale_) > 1e-4f || remake) {
          Flush();
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
+@@ -2450,9 +2626,10 @@
+ }
+ 
+ // the CPU reads a surface the GPU drew: bring the pixels back
+-void D3D12Backend::Sync(uint32_t data, uint32_t) {
++void D3D12Backend::Sync(uint32_t data, uint32_t size) {
+     auto it = targets_.find(TargetMapKey(data, false));
+     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
++    if (!ReadBackFits(it->second.gw, it->second.gh, size, data)) return;  // local change (Jade Empire port)
+     PerfScope perf_sync{g_perf.sync};
+     g_perf.syncs++;
+     if (diag::Perf()) {
+@@ -2476,14 +2653,16 @@
+ 
+ // A NOOVERWRITE lock: the console reads whatever the GPU has finished, so a surface locked every frame gets the newest
+ // finished copy (a frame or two old) and the CPU never waits on the GPU; one locked now and then still waits in Sync
+-void D3D12Backend::SyncLate(uint32_t data) {
+-    if (!DeliverLate(data)) Sync(data, 0);
++void D3D12Backend::SyncLate(uint32_t data, uint32_t size) {
++    if (!DeliverLate(data, size)) Sync(data, size);
+     RecordLate(data);
+ }
+ 
+-bool D3D12Backend::DeliverLate(uint32_t data) {
++bool D3D12Backend::DeliverLate(uint32_t data, uint32_t size) {
+     std::lock_guard lock(late_lock_);
+     auto it = late_.find(data);
++    // local change (Jade Empire port): a copy of what the title has since freed is not delivered
++    if (it != late_.end() && !ReadBackFits(it->second.gw, it->second.gh, size, data)) return false;
+     if (it == late_.end()) return false;
+     Late& l = it->second;
+     uint64_t done = fence_->GetCompletedValue();
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu/pass_hlsl.h
 --- up/runtime/gpu/pass_hlsl.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/pass_hlsl.h	2026-12-03 08:02:07.820287800 -0500
++++ sdk/runtime/gpu/pass_hlsl.h	2026-12-03 16:33:43.147302000 -0500
 @@ -52,7 +52,11 @@
  float4 psmain() : SV_Target { return colour; }
  )";
@@ -687,9 +826,56 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu
  }
  )";
  
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/render_thread.cpp sdk/runtime/gpu/render_thread.cpp
+--- up/runtime/gpu/render_thread.cpp	2026-12-02 15:12:29.827558700 -0500
++++ sdk/runtime/gpu/render_thread.cpp	2026-12-03 16:33:43.171679200 -0500
+@@ -212,13 +212,13 @@
+         }
+     }
+ 
+-    void Sync(uint32_t data, uint32_t) override { ReadBack(data, false); }
++    void Sync(uint32_t data, uint32_t size) override { ReadBack(data, false, size); }
+ 
+-    void SyncLate(uint32_t data) override {
+-        if (!inner_->DeliverLate(data)) {
++    void SyncLate(uint32_t data, uint32_t size) override {
++        if (!inner_->DeliverLate(data, size)) {
+             if (diag::Perf()) LOG_FIRST(16, "render thread: no finished copy of %08X for a NOOVERWRITE lock, reading it back now", data);
+             written_.insert(data);
+-            ReadBack(data, true);
++            ReadBack(data, true, size);
+         }
+         Cmd c{Op::RecordLate};
+         c.a = data;
+@@ -339,7 +339,7 @@
+         return uint32_t(at);
+     }
+ 
+-    void ReadBack(uint32_t data, bool late) {
++    void ReadBack(uint32_t data, bool late, uint32_t size) {
+         // only surfaces the GPU wrote since the last read-back hold anything newer than guest memory
+         if (!written_.erase(data)) return;
+         (late ? g_perf_sync_late : g_perf_sync_block)++;
+@@ -347,6 +347,7 @@
+             LOGI("render thread: read-back of %08X for %s", data, late ? "a NOOVERWRITE lock without a finished copy" : "a lock / BlockOnResource");
+         Cmd c{Op::Sync};
+         c.a = data;
++        c.b = size;
+         cur_->cmds.push_back(c);
+         Wait(Submit(), WaitFor::ReadBack, "read-back");
+     }
+@@ -539,7 +540,7 @@
+             case Op::Clear: inner_->Clear(state_, c.a, c.size ? data : nullptr, c.b, c.c, c.f, c.d); break;
+             case Op::Copy: inner_->Copy(c.s1, c.s2, c.a, c.b, c.c, c.f, c.g); break;
+             case Op::Present: inner_->Present(c.s1); break;
+-            case Op::Sync: inner_->Sync(c.a, 0); break;
++            case Op::Sync: inner_->Sync(c.a, c.b); break;
+             case Op::RecordLate: inner_->RecordLate(c.a); break;
+             case Op::Flush: inner_->Flush(); break;
+             case Op::Gamma: inner_->SetGamma(data); break;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-03 08:02:07.817287700 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-03 16:33:43.147302000 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -760,7 +946,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-03 08:02:07.826291500 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-03 16:33:43.160257200 -0500
 @@ -1,4 +1,5 @@
  #pragma once
 +#include <atomic>
@@ -818,7 +1004,18 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 08:02:07.814288900 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 16:33:43.140358100 -0500
+@@ -517,8 +517,8 @@
+               float src_kx, float src_ky) override;
+     void Present(const Surface& front) override;
+     void Sync(uint32_t data, uint32_t size) override;
+-    void SyncLate(uint32_t data) override;
+-    bool DeliverLate(uint32_t data) override;
++    void SyncLate(uint32_t data, uint32_t size) override;
++    bool DeliverLate(uint32_t data, uint32_t size) override;
+     void RecordLate(uint32_t data) override;
+     // the GPU is idle after it: every report asked for so far is written, as a title waiting on one expects
+     void Flush() override {
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -880,9 +1077,41 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      ReleaseTargets();
      scale_ = want;
  }
+@@ -3196,9 +3203,10 @@
+ }
+ 
+ // the CPU reads a surface the GPU drew: bring the pixels back
+-void VulkanBackend::Sync(uint32_t data, uint32_t) {
++void VulkanBackend::Sync(uint32_t data, uint32_t size) {
+     auto it = targets_.find(TargetMapKey(data, false));
+     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
++    if (!ReadBackFits(it->second.gw, it->second.gh, size, data)) return;  // local change (Jade Empire port)
+     PerfScope perf_sync{g_perf.sync};
+     g_perf.syncs++;
+     Target& t = it->second;
+@@ -3219,14 +3227,16 @@
+ 
+ // A NOOVERWRITE lock: the console reads whatever the GPU has finished, so a surface locked every frame gets the newest
+ // finished copy (a frame or two old) and the CPU never waits on the GPU; one locked now and then still waits in Sync
+-void VulkanBackend::SyncLate(uint32_t data) {
+-    if (!DeliverLate(data)) Sync(data, 0);
++void VulkanBackend::SyncLate(uint32_t data, uint32_t size) {
++    if (!DeliverLate(data, size)) Sync(data, size);
+     RecordLate(data);
+ }
+ 
+-bool VulkanBackend::DeliverLate(uint32_t data) {
++bool VulkanBackend::DeliverLate(uint32_t data, uint32_t size) {
+     std::lock_guard lock(late_lock_);
+     auto it = late_.find(data);
++    // local change (Jade Empire port): a copy of what the title has since freed is not delivered
++    if (it != late_.end() && !ReadBackFits(it->second.gw, it->second.gh, size, data)) return false;
+     if (it == late_.end()) return false;
+     Late& l = it->second;
+     uint64_t done = Completed();
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-03 08:02:07.776287800 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-03 16:33:43.088917700 -0500
 @@ -573,10 +573,27 @@
              std::string target = ReadAnsiString(in + 8);
              std::string host = ResolvePath(target, root);
@@ -925,8 +1154,39 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 08:02:07.793289800 -0500
-@@ -1460,6 +1460,24 @@
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 16:33:43.112780900 -0500
+@@ -415,6 +415,12 @@
+ 
+ // synchronisation, the renderer never runs behind
+ 
++// local change (Jade Empire port): the bytes of a texture or surface, for Backend::Sync; 0 when its header tells none
++static uint32_t ResourceBytes(uint32_t res) {
++    gpu::TextureDesc d;
++    return gpu::Describe(res, d) ? gpu::TotalSize(d) : 0;
++}
++
+ HLE_STDCALL(D3D_BlockOnResource, 1) {
+     uint32_t res = a[0];
+     if (res && g_backend) {
+@@ -432,7 +438,7 @@
+                 }
+                 LOGI("d3d: BlockOnResource on surface %08X, stack %08X %08X %08X %08X", data, code[0], code[1], code[2], code[3]);
+             }
+-            g_backend->Sync(data, 0);
++            g_backend->Sync(data, ResourceBytes(res));
+         } else {
+             g_backend->WaitResource(res);
+         }
+@@ -446,7 +452,7 @@
+     uint32_t res = a[0];
+     if ((a[5] & 0x20) && res && g_backend) {  // D3DLOCK_NOOVERWRITE
+         std::lock_guard<std::recursive_mutex> lock(g_lock);
+-        g_backend->SyncLate(mem::VirtualFromPhysical(R32(res + 4)));
++        g_backend->SyncLate(mem::VirtualFromPhysical(R32(res + 4)), ResourceBytes(res));
+     }
+ }
+ HLE_STDCALL(D3DResource_BlockUntilNotBusy, 1) {
+@@ -1460,6 +1466,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
      static std::vector<uint32_t> vertices;
@@ -951,7 +1211,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
      uint32_t prim = 0;
      for (uint32_t p = begin; begin && p + 4 <= end;) {
          // count in bits 18 to 28, bit 30 keeps the method for every value
-@@ -1475,10 +1493,30 @@
+@@ -1475,10 +1499,30 @@
              if (m == kInlineArray) {
                  if (prim) vertices.push_back(v);
              } else if (m == kBeginEnd) {
@@ -985,7 +1245,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
 --- up/runtime/xdk/dsound.cpp	2026-12-02 15:12:29.855825900 -0500
-+++ sdk/runtime/xdk/dsound.cpp	2026-12-03 08:02:07.807289600 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-03 16:33:43.126522200 -0500
 @@ -230,6 +230,8 @@
      float volume = 1, headroom = 1;
      // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
