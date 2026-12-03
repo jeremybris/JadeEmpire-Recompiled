@@ -154,7 +154,7 @@ reached the device; include them in a report.
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, always-passing bounding-box
-  visibility tests, empty-pattern directory listings, a verbose-log switch, sound device details in the log, sounds played through mix-in (output) buffers, renaming
+  visibility tests, empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, renaming
   of open files and a movable compiler folder.
 
 ### Developer tools

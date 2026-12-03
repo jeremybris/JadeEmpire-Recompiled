@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <cwchar>
 #include <thread>
 
@@ -70,6 +71,10 @@ LONG WINAPI WriteCrashDump(EXCEPTION_POINTERS* e) {
 
 void DumpThreads() {
     gpu::g_capture = true;
+    // local change (Jade Empire port): the thread listing is a debugging aid printed as errors with its heading hidden,
+    // so a plain F3 (the frame capture key) left what looked like a crash report in the log; verbose runs only
+    const char* v = std::getenv("XBE_VERBOSE");
+    if (!logx::kVerbose && !(v && *v && *v != '0')) return;
     for (auto& t : kernel::Threads())
         if (t->ctx) {
             LOGI("thread %X", t->id);

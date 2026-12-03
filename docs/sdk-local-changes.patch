@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-02 19:22:23.784767200 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-03 07:45:30.588254600 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,7 +15,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-02 19:22:23.581120700 -0500
++++ sdk/runtime/app/app.h	2026-12-03 07:45:29.997932900 -0500
 @@ -53,6 +53,14 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
@@ -41,9 +41,31 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  };
  extern const GameInfo kGame;
  
+diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/main.cpp
+--- up/runtime/app/main.cpp	2026-12-02 15:12:29.815610500 -0500
++++ sdk/runtime/app/main.cpp	2026-12-03 07:45:30.029871900 -0500
+@@ -12,6 +12,7 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <csignal>
++#include <cstdlib>
+ #include <cwchar>
+ #include <thread>
+ 
+@@ -70,6 +71,10 @@
+ 
+ void DumpThreads() {
+     gpu::g_capture = true;
++    // local change (Jade Empire port): the thread listing is a debugging aid printed as errors with its heading hidden,
++    // so a plain F3 (the frame capture key) left what looked like a crash report in the log; verbose runs only
++    const char* v = std::getenv("XBE_VERBOSE");
++    if (!logx::kVerbose && !(v && *v && *v != '0')) return;
+     for (auto& t : kernel::Threads())
+         if (t->ctx) {
+             LOGI("thread %X", t->id);
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-02 19:22:23.591635800 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-03 07:45:30.037318700 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -68,7 +90,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-02 19:22:23.720008500 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 07:45:30.352451800 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -193,7 +215,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-02 19:22:23.711490300 -0500
++++ sdk/runtime/core/log.cpp	2026-12-03 07:45:30.321372900 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -210,7 +232,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-02 19:22:23.654756800 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 07:45:30.201943700 -0500
 @@ -406,6 +406,17 @@
      if (k.zen) {
          k.zwrite = SimpleState(s, kMZWriteEnable) != 0;
@@ -283,7 +305,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-02 19:22:23.686467700 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 07:45:30.258932500 -0500
 @@ -797,8 +797,9 @@
  
  // the host texture of a new target, at render scale
@@ -321,7 +343,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      scale_ = want;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-02 19:22:23.674954800 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 07:45:30.234793200 -0500
 @@ -817,7 +817,7 @@
  
  // the host texture of a new target, at render scale or the extension's
@@ -428,7 +450,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
          for (auto& [key, tg] : targets_) (tg.depth ? free_dsv_ : free_rtv_).push_back(tg.view);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-02 19:22:23.668443000 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-03 07:45:30.234793200 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -499,7 +521,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-02 19:22:23.693971700 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-03 07:45:30.273884000 -0500
 @@ -80,6 +80,29 @@
      virtual std::string Output() const;
  };
@@ -532,7 +554,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-02 19:22:23.664933500 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 07:45:30.218864600 -0500
 @@ -1784,8 +1784,9 @@
  
  // the host image of a new target at render scale, cleared as a new Direct3D target starts
@@ -570,7 +592,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-02 19:22:23.617186500 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-03 07:45:30.102971400 -0500
 @@ -573,10 +573,27 @@
              std::string target = ReadAnsiString(in + 8);
              std::string host = ResolvePath(target, root);
@@ -613,7 +635,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-02 19:22:23.638218900 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 07:45:30.154851700 -0500
 @@ -1460,6 +1460,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
@@ -673,7 +695,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
 --- up/runtime/xdk/dsound.cpp	2026-12-02 15:12:29.855825900 -0500
-+++ sdk/runtime/xdk/dsound.cpp	2026-12-02 19:22:23.651243300 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-03 07:45:30.189567700 -0500
 @@ -230,6 +230,8 @@
      float volume = 1, headroom = 1;
      // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
