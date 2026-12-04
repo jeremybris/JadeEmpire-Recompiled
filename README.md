@@ -3,6 +3,8 @@
 An unofficial native Windows port of the original Xbox version of **Jade Empire**, made by statically recompiling the
 game's executable with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp).
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 > **You need your own copy of the game.** This repository contains no game code, no game data and no executable.
 > The installer builds the port on your PC from a disc image that you provide.
 > Not affiliated with or endorsed by BioWare, Electronic Arts or Microsoft.
@@ -37,7 +39,7 @@ Everything past the first area is untested. Expect bugs; see [Known issues](#kno
 
 ## Play a release (no build tools needed)
 
-1. Download `JadeEmpire-Recompiled-<version>.zip` from
+1. Download `JadeEmpire-Recompiled-<version>-Windows-x64.zip` from
    [Releases](https://github.com/jeremybris/JadeEmpire-Recompiled/releases) and extract all of it into a folder
    you can write to.
 2. Copy your disc image (`.iso`) into its `assets` folder.
@@ -46,6 +48,22 @@ Everything past the first area is untested. Expect bugs; see [Known issues](#kno
 The release contains no game code. On its first start the executable translates the game's code from your disc
 image with the compiler bundled in the zip; that takes a few minutes and happens once. The disc image must be the
 release named under Requirements. `README.txt` in the zip has the details.
+
+To use a disc image where it is instead of copying it, start the game with `--game`:
+`JadeEmpire.exe --game "D:\Games\Jade Empire.iso"` (a disc image, or a folder of its files with `default.xbe`).
+
+### With RecompLauncher
+
+Releases from v0.5.0 carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can install
+the port, ask for your disc image, check it, run the one-time translation of the game's code without a window, show
+the graphics settings on the game's page, and back up your saves. There the game keeps everything it writes
+(settings, saves, logs, caches and the translated code) in `recompdata` inside its folder instead of beside the exe.
+
+If you played a zip release before and add that folder to RecompLauncher, your old files are not moved: copy `hdd`
+and `settings.toml` into `recompdata` yourself to carry on with your saves and settings.
+
+Only a Windows build exists. Under RecompLauncher on Linux or the Steam Deck it would run through Proton, which is
+untested.
 
 ## Build from source
 
@@ -159,14 +177,14 @@ reached the device; include them in a report.
   `local change (Jade Empire port)` in the source. `docs/sdk-local-changes.patch` is the full difference from
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, HDR10 output for Direct3D 12 with highlight expansion for it and Vulkan, always-passing bounding-box
-  visibility tests, empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, a size check before a rendered image is copied back into game memory, renaming
+  visibility tests, launcher support (a `--game` option, a windowless `--prepare` build with progress lines, and one data folder when `RECOMPLAUNCHER_DATA` is set), empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, a size check before a rendered image is copied back into game memory, renaming
   of open files and a movable compiler folder.
 
 ### Developer tools
 
 `tools/` also has the scripts used while making the port: `capture.ps1` (saves the game's own final image at
 chosen moments, with scripted controller input), `burst.ps1` (rapid screen grabs), `sheet.ps1` / `sheet2.ps1`
-(contact sheets), `package.ps1` (packs a player release), `framediff.py`, `mkscript.py`, `xbeinfo.py` and `xiso.py`. Scripted input is read from the file
+(contact sheets), `package.ps1` (packs a player release, with `recomplauncher.json` at its top), `framediff.py`, `mkscript.py`, `xbeinfo.py` and `xiso.py`. Scripted input is read from the file
 named by `JADE_INPUT_SCRIPT`; see `jade/src/common/pad_input.cpp`.
 
 ## Credits

@@ -74,6 +74,13 @@ No sound? The game plays on Windows' default playback device. Check that it is t
 are listening on (Settings > System > Sound) and that "Jade Empire" is not muted in the volume
 mixer while the game runs. The "audio:" lines in the log name the device and its volume.
 
+Under RecompLauncher (recomplauncher.com) all of the above are in the "recompdata" folder instead, and
+compiled shaders in recompdata\cache\shaders. The launcher asks for your disc image, so nothing goes
+in "assets". Files from an earlier zip install are not moved: copy "hdd" and "settings.toml" into
+"recompdata" yourself to keep your saves and settings.
+
+To use a disc image where it is, without copying it:  JadeEmpire.exe --game "D:\path\Jade Empire.iso"
+
 To report a problem, describe where you were and attach logs\jadeempire.log:
 https://github.com/jeremybris/JadeEmpire-Recompiled/issues
 
