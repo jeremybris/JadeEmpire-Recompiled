@@ -1,4 +1,5 @@
-# Packs a player release from a finished build: JadeEmpire-Recompiled-<version>.zip in the folder above tools.
+# Packs a player release from a finished build: JadeEmpire-Recompiled-<version>-Windows-x64.zip in the folder above
+# tools. The system and processor are in the name so launchers (RecompLauncher) pick the file by them.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\package.ps1 -Version v0.1.0
 #
@@ -9,7 +10,7 @@
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$name = "JadeEmpire-Recompiled-$Version"
+$name = "JadeEmpire-Recompiled-$Version-Windows-x64"
 $stageParent = Join-Path $env:TEMP "$name-stage"
 $stage = Join-Path $stageParent $name
 if (-not (Test-Path (Join-Path $root 'JadeEmpire.exe'))) { throw 'Build first (install.ps1 or tools\build.bat).' }
@@ -32,6 +33,8 @@ foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') { Copy-Item (Join-Path $crt
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 Copy-Item (Join-Path $root 'jade\sdk\THIRD_PARTY.txt'), (Join-Path $root 'jade\sdk\LICENSE') (Join-Path $stage 'compiler')
 Copy-Item (Join-Path $root 'docs\README-release.txt') (Join-Path $stage 'README.txt')
+# RecompLauncher reads this from the top of the zip, beside the executable: it must be in every release
+Copy-Item (Join-Path $root 'recomplauncher.json') $stage
 Set-Content (Join-Path $stage 'assets\PUT YOUR DISC IMAGE HERE.txt') "Copy your own Jade Empire (USA, Europe) (En,Es,It) Xbox disc image (.iso) into this folder, then start JadeEmpire.exe."
 
 # nothing derived from the game may be in the package
