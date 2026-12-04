@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-03 16:33:43.376655200 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-03 20:03:20.070082900 -0500
 @@ -40,7 +40,10 @@
  # What the game needs to build its code on the player's PC (runtime/app/game_code.cpp), beside the executables: the
  # recompiler, clang and lld from the toolchain building this, the game's configs, the XDK layouts they include and the
@@ -15,8 +15,8 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
  set(XBE_COMPILER_HEADERS ${XBE_SDK_DIR}/runtime/cpu/x86_ops.h ${XBE_SDK_DIR}/runtime/cpu/x86_context.h)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/app.h	2026-12-03 16:33:43.048606700 -0500
-@@ -53,6 +53,14 @@
++++ sdk/runtime/app/app.h	2026-12-03 20:03:19.770872300 -0500
+@@ -53,8 +53,28 @@
  float RenderScale(uint32_t guest_height);
  // the output is 3:2 or wider: the console reports a widescreen TV and the frame is shown 16:9, else 4:3 as on a 4:3 TV
  bool Widescreen();
@@ -30,8 +30,32 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 +}
  
  std::filesystem::path ExeDir();
++// local change (Jade Empire port): launcher support (RecompLauncher). Without RECOMPLAUNCHER_DATA and the --game and
++// --prepare arguments everything is where and as it was.
++// Where the game writes its settings, saves, logs and caches: the folder a launcher names in RECOMPLAUNCHER_DATA,
++// else the exe's own folder.
++std::filesystem::path DataDir();
++bool Launched();                         // DataDir is a launcher's
++std::filesystem::path BuildDir();        // <exe>.dll and its stamp: build in a launcher's data folder, else beside the exe
++std::filesystem::path ShaderCacheDir();  // cache\shaders in a launcher's data folder, else shadercache beside the exe
++// the value of "--name value" or "--name=value" on the command line, empty without; and whether --name is there
++std::wstring Argument(const wchar_t* name);
++bool HasArgument(const wchar_t* name);
++void Say(const std::string& line);  // a UTF-8 line on standard output, for the launcher that runs --prepare
  // the game in assets (game_files.cpp): its folder and this executable's xbe, from the extracted files or a disc
-@@ -110,6 +118,9 @@
+ // image (.iso), which it mounts as D:; false after telling the player what is missing
+ struct GameFiles {
+@@ -66,6 +86,9 @@
+ // the recompiled code, <exe>.dll, built from the game in assets when missing or out of date (game_code.cpp) and
+ // loaded; false after telling the player why the game cannot start, or when they chose not to start it yet
+ bool PrepareGameCode(const GameFiles& game);
++// local change (Jade Empire port): --prepare, a launcher's setup step. Builds the same code with no window and no
++// questions, saying "progress <0 to 1> <text>" lines as it goes; returns the process's exit code, 0 when built.
++int PrepareOnly(const GameFiles& game);
+ int Instance();  // --instance N on the command line, 0 without: a second copy on this PC for system link tests
+ void* Window();  // HWND
+ // boot splash: GameInfo::splash .bmp or .png beside the exe, up before the game window
+@@ -110,6 +133,9 @@
      void (*rumble)(int port, uint16_t& left, uint16_t& right);
      // xbe file name, SHA-1: other releases the executable runs, each from its own [xbe] named config
      std::vector<std::pair<const char*, const char*>> releases;
@@ -41,10 +65,165 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  };
  extern const GameInfo kGame;
  
+diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/app/game_code.cpp
+--- up/runtime/app/game_code.cpp	2026-12-02 15:12:29.815610500 -0500
++++ sdk/runtime/app/game_code.cpp	2026-12-03 20:03:19.776096800 -0500
+@@ -124,12 +124,15 @@
+     return images;
+ }
+ 
+-fs::path WorkDir(const Image& image) { return CompilerDir() / "work" / image.exe; }
+-fs::path CodeDll(const Image& image) { return ExeDir() / (image.exe + L".dll"); }
++// local change (Jade Empire port): under a launcher what the build makes goes into its data folder (app.h)
++fs::path WorkDir(const Image& image) {
++    return Launched() ? DataDir() / "cache" / "build" / image.exe : CompilerDir() / "work" / image.exe;
++}
++fs::path CodeDll(const Image& image) { return BuildDir() / (image.exe + L".dll"); }
+ // beside the DLL, so deleting the compiler folder keeps it
+-fs::path StampFile(const Image& image) { return ExeDir() / (image.exe + L"_built.txt"); }
++fs::path StampFile(const Image& image) { return BuildDir() / (image.exe + L"_built.txt"); }
+ std::wstring Quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
+-fs::path CompileLog() { return ExeDir() / "logs" / "compile.log"; }
++fs::path CompileLog() { return DataDir() / "logs" / "compile.log"; }
+ 
+ // keeps the failed step for the message the player sees; false, to return
+ bool RecordFailure(const std::wstring& what) {
+@@ -420,6 +423,11 @@
+ 
+ bool Build(std::vector<Target>& targets) {
+     Processes run;
++    // local change (Jade Empire port): the old stamp goes first, so a build cut short never passes for a finished one
++    for (const Target& target : targets) {
++        std::error_code ec;
++        fs::remove(StampFile(*target.image), ec);
++    }
+     if (!Translate(targets, run)) return false;
+     std::vector<Job> jobs;
+     for (const Target& target : targets) AddJobs(*target.image, jobs);
+@@ -749,8 +757,72 @@
+     return ok && g_start;
+ }
+ 
++// local change (Jade Empire port): the build for a launcher's setup step, with lines on standard output for a window
++std::string Utf8(const std::wstring& text) {
++    int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
++    std::string out(size_t(length), '\0');
++    WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), out.data(), length, nullptr, nullptr);
++    return out;
++}
++
++bool BuildSilently(std::vector<Target>& targets) {
++    if (std::wstring blocker = Blocker(targets); !blocker.empty()) {
++        Say(Utf8(blocker));
++        return false;
++    }
++    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
++    std::atomic<bool> finished{false};
++    bool ok = false;
++    std::thread worker([&] {
++        ok = Build(targets);
++        finished = true;
++    });
++    std::string last;
++    int64_t said = 0;
++    while (!finished) {
++        // translating is short and linking shorter: the bar is the compiling, as in the window
++        Stage stage = g_progress.stage;
++        float fraction = stage == Stage::Translating ? 0.01f : stage == Stage::Compiling ? 0.03f + 0.94f * Fraction() : 0.98f;
++        char number[16];
++        std::snprintf(number, sizeof(number), "%.2f", fraction);
++        std::string line = std::string("progress ") + number + " " + Utf8(StageText());
++        if (line != last || NowMs() - said > 30000) {  // a line now and then even when nothing moved
++            Say(line);
++            last = line;
++            said = NowMs();
++        }
++        Sleep(250);
++    }
++    worker.join();
++    SetThreadExecutionState(ES_CONTINUOUS);
++    if (ok) {
++        Say("progress 1 The game is ready");
++        return true;
++    }
++    // the reason last: a launcher shows the last lines
++    if (std::wstring tail = CompileLogTail(); !tail.empty()) Say(Utf8(tail));
++    Say("Preparing the game failed. " + Utf8(g_failure) + " The full details are in logs\\compile.log.");
++    return false;
++}
++
+ }  // namespace
+ 
++int PrepareOnly(const GameFiles& game) {
++    std::wstring mutex_name = std::wstring(kGame.name) + L"-GameCode";
++    HANDLE lock = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
++    WaitForSingleObject(lock, INFINITE);
++    std::vector<Image> images = Images();
++    std::vector<Target> stale = StaleTargets(game, images);
++    for (const Target& target : stale) LOGR("Game code: building %ls.dll", target.image->exe.c_str());
++    bool built = true;
++    if (stale.empty()) Say("progress 1 Already built");
++    else built = BuildSilently(stale);
++    ReleaseMutex(lock);
++    CloseHandle(lock);
++    logx::Flush();
++    return built ? 0 : 1;
++}
++
+ bool PrepareGameCode(const GameFiles& game) {
+     // one build at a time: a second copy of the game started meanwhile waits for it, then finds the DLL current
+     std::wstring mutex_name = std::wstring(kGame.name) + L"-GameCode";
+diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_files.cpp sdk/runtime/app/game_files.cpp
+--- up/runtime/app/game_files.cpp	2026-12-02 15:12:29.815610500 -0500
++++ sdk/runtime/app/game_files.cpp	2026-12-03 20:03:19.778572900 -0500
+@@ -74,7 +74,14 @@
+     fs::path assets = FindAssets();
+     std::vector<fs::path> isos;
+     std::error_code ec;
+-    if (!assets.empty())
++    // local change (Jade Empire port): --game <path> names the copy, a disc image or the folder of its files, instead
++    // of the assets folder; --prepare (a launcher's setup step) says what is wrong with it instead of asking
++    fs::path given = Argument(L"--game");
++    bool prepare = HasArgument(L"--prepare");
++    bool given_image = !given.empty() && !fs::is_directory(given, ec);
++    if (given_image) isos.push_back(given);
++    else if (!given.empty()) assets = given;
++    if (given.empty() && !assets.empty())
+         for (auto& e : fs::directory_iterator(assets, ec)) {
+             std::wstring ext = e.path().extension().wstring();
+             std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t c) { return wchar_t(std::towlower(c)); });
+@@ -104,7 +111,8 @@
+     };
+ 
+     std::vector<uint8_t> xbe;
+-    if (!assets.empty() && ReadHostFile(assets / IMAGE_XBE, xbe) && consider(assets, std::move(xbe), nullptr)) return true;
++    if (!given_image && !assets.empty() && ReadHostFile(assets / IMAGE_XBE, xbe) && consider(assets, std::move(xbe), nullptr))
++        return true;
+     for (const fs::path& iso : isos) {
+         auto disc = std::make_unique<kernel::Disc>();
+         std::string error;
+@@ -119,6 +127,11 @@
+         if (consider(iso, std::move(xbe), std::move(disc))) return true;
+     }
+ 
++    if (prepare) {
++        Say(other_name.empty() ? "wrong-input game It is not a disc image or a folder of the game: there is no " IMAGE_XBE " in it."
++                               : "wrong-input game It is a different release of the game than this port was made for.");
++        return false;
++    }
+     if (other_name.empty()) {
+         MessageBoxW(nullptr, kGame.missing, kGame.short_title, MB_ICONERROR);
+         return false;
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/main.cpp
 --- up/runtime/app/main.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/main.cpp	2026-12-03 16:33:43.061976500 -0500
-@@ -12,6 +12,7 @@
++++ sdk/runtime/app/main.cpp	2026-12-03 20:03:19.778572900 -0500
+@@ -7,11 +7,13 @@
+ #endif
+ #include <windows.h>
+ #include <dbghelp.h>
++#include <shellapi.h>
+ #include <timeapi.h>
+ 
  #include <algorithm>
  #include <chrono>
  #include <csignal>
@@ -52,7 +231,16 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/ma
  #include <cwchar>
  #include <thread>
  
-@@ -70,6 +71,10 @@
+@@ -49,7 +51,7 @@
+         }
+         kernel::LogGuestStack(*t->ctx, 256);
+     }
+-    auto dir = ExeDir() / "CrashDumps";
++    auto dir = DataDir() / "CrashDumps";
+     CreateDirectoryW(dir.c_str(), nullptr);
+     SYSTEMTIME t;
+     GetLocalTime(&t);
+@@ -70,6 +72,10 @@
  
  void DumpThreads() {
      gpu::g_capture = true;
@@ -63,9 +251,116 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/ma
      for (auto& t : kernel::Threads())
          if (t->ctx) {
              LOGI("thread %X", t->id);
+@@ -179,6 +185,74 @@
+     return std::filesystem::path(p).parent_path();
+ }
+ 
++// local change (Jade Empire port): launcher support, see app.h
++std::filesystem::path DataDir() {
++    static const std::filesystem::path dir = [] {
++        wchar_t p[2048];
++        DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", p, DWORD(std::size(p)));
++        if (!n || n >= std::size(p)) return ExeDir();
++        std::error_code ec;
++        std::filesystem::create_directories(p, ec);
++        return std::filesystem::path(p);
++    }();
++    return dir;
++}
++
++bool Launched() { return DataDir() != ExeDir(); }
++
++std::filesystem::path BuildDir() {
++    if (!Launched()) return ExeDir();
++    std::error_code ec;
++    std::filesystem::create_directories(DataDir() / "build", ec);
++    return DataDir() / "build";
++}
++
++std::filesystem::path ShaderCacheDir() { return Launched() ? DataDir() / "cache" / "shaders" : ExeDir() / "shadercache"; }
++
++namespace {
++
++// 0 without: the index of --name or --name=value among the arguments, the value's start in *value
++int FindArgument(wchar_t** v, int n, const wchar_t* name, const wchar_t** value) {
++    size_t len = std::wcslen(name);
++    for (int i = 1; v && i < n; i++) {
++        if (std::wcsncmp(v[i], name, len)) continue;
++        if (v[i][len] == L'=') *value = v[i] + len + 1;
++        else if (!v[i][len]) *value = i + 1 < n ? v[i + 1] : L"";
++        else continue;
++        return i;
++    }
++    return 0;
++}
++
++}  // namespace
++
++std::wstring Argument(const wchar_t* name) {
++    int n = 0;
++    wchar_t** v = CommandLineToArgvW(GetCommandLineW(), &n);
++    const wchar_t* value = L"";
++    FindArgument(v, n, name, &value);
++    std::wstring found = value;
++    LocalFree(v);
++    return found;
++}
++
++bool HasArgument(const wchar_t* name) {
++    int n = 0;
++    wchar_t** v = CommandLineToArgvW(GetCommandLineW(), &n);
++    const wchar_t* value = L"";
++    bool found = FindArgument(v, n, name, &value) != 0;
++    LocalFree(v);
++    return found;
++}
++
++void Say(const std::string& line) {
++    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
++    if (!out || out == INVALID_HANDLE_VALUE) return;
++    std::string text = line + "\n";
++    DWORD written = 0;
++    WriteFile(out, text.data(), DWORD(text.size()), &written, nullptr);
++}
++
+ int Instance() {
+     static const int n = [] {
+         const wchar_t* p = std::wcsstr(GetCommandLineW(), L"--instance");
+@@ -259,16 +333,19 @@
+     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+     // one log a session: a relaunch into another image carries on its predecessor's
+     bool relaunched = std::wcsstr(GetCommandLineW(), L"--relaunched") != nullptr;
+-    std::string log = app::kGame.log;
++    // local change (Jade Empire port): a launcher's setup step keeps its own log, so the last run's stays
++    bool prepare = app::HasArgument(L"--prepare");
++    std::string log = prepare ? "prepare" : app::kGame.log;
+     if (app::Instance() > 1) log += "-" + std::to_string(app::Instance());
+-    logx::Init((app::ExeDir() / "logs").string(), log, relaunched);
++    logx::Init((app::DataDir() / "logs").string(), log, relaunched);
+     app::Load();
+     if (app::kGame.init) app::kGame.init();
+     if (relaunched && !logx::kVerbose) LOGR("Relaunched: %s", IMAGE_XBE);
+     else app::LogSystem();
+ 
+     app::GameFiles game;
+-    if (!app::FindGame(game)) return 1;
++    if (!app::FindGame(game)) return 2;  // local change (Jade Empire port): told apart from the other failures
++    if (prepare) return app::PrepareOnly(game);
+     if (!app::PrepareGameCode(game)) return 1;
+ 
+     bool splash = app::OpenSplash(), handover = app::StartHandover();
+@@ -304,7 +381,7 @@
+     std::wstring hdd = app::Instance() > 1 ? L"hdd" + std::to_wstring(app::Instance()) : L"hdd";
+     if (app::Instance())
+         SetWindowTextW(app::g_hwnd, (std::wstring(app::kGame.title) + L" [" + std::to_wstring(app::Instance()) + L"]").c_str());
+-    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::ExeDir() / hdd).string())) {
++    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::DataDir() / hdd).string())) {
+         MessageBoxW(app::g_hwnd, L"The game failed to start, see the log in the logs folder.", app::kGame.short_title,
+                     MB_ICONERROR);
+         return 1;
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-02 15:12:29.815610500 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-03 16:33:43.064617900 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-03 20:03:19.780579300 -0500
 @@ -5,6 +5,7 @@
  #ifndef NOMINMAX
  #define NOMINMAX
@@ -74,6 +369,15 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  #include <windows.h>
  
  #include <algorithm>
+@@ -37,7 +38,7 @@
+     return fallback;
+ }
+ 
+-std::filesystem::path File() { return ExeDir() / kGame.settings; }
++std::filesystem::path File() { return DataDir() / kGame.settings; }
+ 
+ }  // namespace
+ 
 @@ -170,6 +171,13 @@
  
  // asked per frame and per HUD quad: CachedOutput costs a monitor lookup, the registry only on a change
@@ -90,7 +394,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-02 15:12:29.821298600 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 16:33:43.189328500 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-03 20:03:19.863339600 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -215,7 +519,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-02 15:12:29.824023300 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-03 16:33:43.181573500 -0500
++++ sdk/runtime/core/log.cpp	2026-12-03 20:03:19.857320100 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -232,7 +536,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend.h sdk/runtime/gpu/backend.h
 --- up/runtime/gpu/backend.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend.h	2026-12-03 16:33:43.139674900 -0500
++++ sdk/runtime/gpu/backend.h	2026-12-03 20:03:19.832811900 -0500
 @@ -31,12 +31,15 @@
                        uint32_t dst_points_va, float src_kx, float src_ky) = 0;
      virtual void Present(const Surface& front) = 0;
@@ -253,7 +557,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend.h sdk/runtime/gpu/b
      virtual void SetGamma(const uint8_t* ramp /*3 x 256*/) = 0;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 16:33:43.126522200 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-03 20:03:19.831076000 -0500
 @@ -250,6 +250,18 @@
  // bytes per row of a 32 bit surface in guest memory, rounded to 64
  uint32_t GuestPitch(uint32_t width) { return (width * 4 + 63) & ~63u; }
@@ -343,9 +647,18 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
          y1 = std::min(y1, LONG(s.scissors[3] * sc));
      }
      return {std::clamp<LONG>(x0, 0, LONG(w)), std::clamp<LONG>(y0, 0, LONG(h)), std::clamp<LONG>(x1, 0, LONG(w)),
+@@ -765,7 +820,7 @@
+     char stamp[32];
+     snprintf(stamp, sizeof(stamp), "%02u%02u%02u", tm.wHour, tm.wMinute, tm.wSecond);
+     std::error_code ec;
+-    cap.dir = std::filesystem::weakly_canonical(app::ExeDir() / diag::CaptureDir() / stamp, ec);
++    cap.dir = std::filesystem::weakly_canonical(app::DataDir() / diag::CaptureDir() / stamp, ec);
+     std::filesystem::create_directories(cap.dir, ec);
+     cap.file = _wfopen((cap.dir / "frame.txt").c_str(), L"w");
+     cap.i = cap.rt = 0;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.h sdk/runtime/gpu/backend_common.h
 --- up/runtime/gpu/backend_common.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/backend_common.h	2026-12-03 16:33:43.165295300 -0500
++++ sdk/runtime/gpu/backend_common.h	2026-12-03 20:03:19.849974800 -0500
 @@ -238,6 +238,9 @@
  DXGI_FORMAT HostFormat(Host h);
  uint8_t ShadowDepthKind(uint32_t format);
@@ -358,7 +671,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.h sdk/runtim
  void ReadStagePalette(const State& s, int stage, const TextureDesc& d, StagePalette& palette);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 16:33:43.155655400 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-03 20:03:19.844165200 -0500
 @@ -241,8 +241,8 @@
                float src_kx, float src_ky) override;
      void Present(const Surface& front) override;
@@ -447,7 +760,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      if (presents_seen_.load() - l.px_frame > uint64_t(kLateCopies) + 1) return false;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 16:33:43.147302000 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-03 20:03:19.837166700 -0500
 @@ -201,8 +201,8 @@
      void Present(const Surface& front) override;
      void WaitGpuFrame(uint64_t n) override;
@@ -514,7 +827,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
 +std::filesystem::path ShaderCacheFile(uint64_t hash) {
 +    char name[40];
 +    std::snprintf(name, sizeof(name), "%016llX.cso", static_cast<unsigned long long>(hash ^ kShaderCacheSalt));
-+    return app::ExeDir() / "shadercache" / name;
++    return app::ShaderCacheDir() / name;
 +}
 +
 +ComPtr<ID3DBlob> LoadCachedShader(uint64_t hash) {
@@ -778,7 +1091,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
      uint64_t done = fence_->GetCompletedValue();
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu/pass_hlsl.h
 --- up/runtime/gpu/pass_hlsl.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/pass_hlsl.h	2026-12-03 16:33:43.147302000 -0500
++++ sdk/runtime/gpu/pass_hlsl.h	2026-12-03 20:03:19.837166700 -0500
 @@ -52,7 +52,11 @@
  float4 psmain() : SV_Target { return colour; }
  )";
@@ -828,7 +1141,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/render_thread.cpp sdk/runtime/gpu/render_thread.cpp
 --- up/runtime/gpu/render_thread.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/render_thread.cpp	2026-12-03 16:33:43.171679200 -0500
++++ sdk/runtime/gpu/render_thread.cpp	2026-12-03 20:03:19.854246000 -0500
 @@ -212,13 +212,13 @@
          }
      }
@@ -875,7 +1188,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/render_thread.cpp sdk/runti
              case Op::Gamma: inner_->SetGamma(data); break;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-03 16:33:43.147302000 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-03 20:03:19.837166700 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -946,7 +1259,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-02 15:12:29.827558700 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-03 16:33:43.160257200 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-03 20:03:19.844165200 -0500
 @@ -1,4 +1,5 @@
  #pragma once
 +#include <atomic>
@@ -1002,9 +1315,21 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  inline bool g_reversed_depth = false;  // the renderer stores depth reversed: shadow compares turn r with it
  
  // the constant buffer layout both stages share, register b1
+diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/texturedumper.cpp sdk/runtime/gpu/texturedumper.cpp
+--- up/runtime/gpu/texturedumper.cpp	2026-12-02 15:12:29.839722700 -0500
++++ sdk/runtime/gpu/texturedumper.cpp	2026-12-03 20:03:19.854246000 -0500
+@@ -494,7 +494,7 @@
+     Latched now{s.custom_textures, s.dump_textures, s.texture_dump_format};
+     if (now == g.set) return false;
+     g.set = now;
+-    fs::path root = app::ExeDir() / "textures";
++    fs::path root = app::DataDir() / "textures";
+     g.pack_dir = root / "replacement";
+     if (now.dumping) {
+         g.dump_dir = root / "dumps";
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-02 15:12:29.841499900 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 16:33:43.140358100 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-03 20:03:19.835156400 -0500
 @@ -517,8 +517,8 @@
                float src_kx, float src_ky) override;
      void Present(const Surface& front) override;
@@ -1111,7 +1436,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      uint64_t done = Completed();
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-02 15:12:29.847736900 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-03 16:33:43.088917700 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-03 20:03:19.798495700 -0500
 @@ -573,10 +573,27 @@
              std::string target = ReadAnsiString(in + 8);
              std::string host = ResolvePath(target, root);
@@ -1154,7 +1479,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-02 15:12:29.854545500 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 16:33:43.112780900 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-03 20:03:19.816143900 -0500
 @@ -415,6 +415,12 @@
  
  // synchronisation, the renderer never runs behind
@@ -1245,7 +1570,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
 --- up/runtime/xdk/dsound.cpp	2026-12-02 15:12:29.855825900 -0500
-+++ sdk/runtime/xdk/dsound.cpp	2026-12-03 16:33:43.126522200 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-03 20:03:19.829570700 -0500
 @@ -230,6 +230,8 @@
      float volume = 1, headroom = 1;
      // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on

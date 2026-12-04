@@ -1155,7 +1155,7 @@ constexpr uint64_t kShaderCacheSalt = 0x4A61646552656331ull;
 std::filesystem::path ShaderCacheFile(uint64_t hash) {
     char name[40];
     std::snprintf(name, sizeof(name), "%016llX.cso", static_cast<unsigned long long>(hash ^ kShaderCacheSalt));
-    return app::ExeDir() / "shadercache" / name;
+    return app::ShaderCacheDir() / name;
 }
 
 ComPtr<ID3DBlob> LoadCachedShader(uint64_t hash) {
