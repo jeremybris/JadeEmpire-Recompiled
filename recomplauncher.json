@@ -1,0 +1,194 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Jade Empire (Xbox) - Recompiled",
+  "repo": "jeremybris/JadeEmpire-Recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of Jade Empire (USA, Europe) (En,Es,It) for the original Xbox, or a folder of its files with default.xbe",
+      "help": "Made from your own disc. A full disc dump and a game-partition image (XISO) both work. Other releases are not supported.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }, { "type": "folder" }],
+      "check": { "xdvdfs": "default.xbe", "file": "default.xbe" },
+      "dumps": [
+        { "name": "USA, Europe (En,Es,It)", "size": 7825162240, "crc32": "9cd53b00" }
+      ]
+    }
+  ],
+  "start": {
+    "program": ["JadeEmpire.exe"],
+    "args": ["--game={input:game}"]
+  },
+  "prepare": {
+    "program": ["JadeEmpire.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Translating the game's code from your disc for this PC",
+    "done": ["{data}/build/JadeEmpire.dll", "{data}/build/JadeEmpire_built.txt"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  },
+  "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }]
+    }
+  ],
+  "looks": { "graphics_key": "renderer", "in": "main" },
+  "folders": {
+    "saves": [{ "path": "{data}/hdd/E/UDATA" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "cache": [{ "path": "{data}/cache" }],
+    "hdd": [{ "path": "{data}/hdd" }]
+  },
+  "exit_codes": {
+    "2": "It couldn't find your copy of the game, or the copy is a different release. Pick it again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "display_mode", "label": "Display mode", "group": "Display",
+      "help": "A borderless window always uses the desktop's size. Exclusive full screen and Window use Resolution.",
+      "choices": [
+        { "label": "Borderless window", "set": { "display_mode": "'borderless'" } },
+        { "label": "Exclusive full screen", "set": { "display_mode": "'fullscreen'" } },
+        { "label": "Window", "set": { "display_mode": "'windowed'" } }
+      ],
+      "defaults": { "display_mode": "'borderless'" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "The size of the window or of the full screen mode. Pick one your screen can show.",
+      "choices": [
+        { "label": "Desktop", "set": { "width": "0", "height": "0" } },
+        { "label": "1280 x 720", "set": { "width": "1280", "height": "720" } },
+        { "label": "1920 x 1080", "set": { "width": "1920", "height": "1080" } },
+        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } },
+        { "label": "3840 x 2160", "set": { "width": "3840", "height": "2160" } }
+      ],
+      "defaults": { "width": "0", "height": "0" }
+    },
+    {
+      "id": "aspect", "label": "Aspect ratio", "group": "Display",
+      "help": "The game draws a 4:3 picture. Widescreen widens the 3D view and keeps the HUD and menus in shape. Stretch distorts everything.",
+      "choices": [
+        { "label": "4:3 (original)", "set": { "aspect": "0" } },
+        { "label": "Widescreen", "set": { "aspect": "2" } },
+        { "label": "Stretch to fill", "set": { "aspect": "1" } }
+      ],
+      "defaults": { "aspect": "0" }
+    },
+    {
+      "id": "vsync", "label": "Vertical sync", "group": "Display",
+      "help": "Waits for the screen's refresh, so the picture never tears.",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "fps_cap", "label": "Frame rate limit", "group": "Display",
+      "help": "The game was made for 30 frames a second on the console. 60 has been played; higher limits are unchecked for game speed problems.",
+      "choices": [
+        { "label": "30 (console)", "set": { "fps_cap": "30" } },
+        { "label": "60", "set": { "fps_cap": "60" } },
+        { "label": "Monitor refresh rate", "set": { "fps_cap": "1" } },
+        { "label": "120", "set": { "fps_cap": "120" } },
+        { "label": "144", "set": { "fps_cap": "144" } },
+        { "label": "Unlimited", "set": { "fps_cap": "0" } }
+      ],
+      "defaults": { "fps_cap": "60" }
+    },
+    {
+      "id": "render_percent", "label": "Render scale", "group": "Quality",
+      "help": "The 3D picture's height as a percentage of the screen's. Below 100 is faster and softer, above 100 is supersampling.",
+      "slider": { "key": "render_percent", "min": 25, "max": 200, "step": 5, "format": "%.0f" },
+      "defaults": { "render_percent": "100" }
+    },
+    {
+      "id": "anisotropic", "label": "Anisotropic filtering", "group": "Quality",
+      "help": "Keeps floors and walls sharp at shallow angles.",
+      "choices": [
+        { "label": "As the game asks", "set": { "anisotropic_filtering": "0" } },
+        { "label": "2x", "set": { "anisotropic_filtering": "2" } },
+        { "label": "4x", "set": { "anisotropic_filtering": "4" } },
+        { "label": "8x", "set": { "anisotropic_filtering": "8" } },
+        { "label": "16x", "set": { "anisotropic_filtering": "16" } }
+      ],
+      "defaults": { "anisotropic_filtering": "0" }
+    },
+    {
+      "id": "bloom", "label": "Bloom", "group": "Quality",
+      "help": "The game's glow around bright areas. The higher tiers build it from more pixels. Off gives the sharpest picture.",
+      "choices": [
+        { "label": "Off", "set": { "bloom_quality": "0" } },
+        { "label": "Original", "set": { "bloom_quality": "1" } },
+        { "label": "High", "set": { "bloom_quality": "2" } },
+        { "label": "Very high", "set": { "bloom_quality": "3" } }
+      ],
+      "defaults": { "bloom_quality": "3" }
+    },
+    {
+      "id": "sharp_textures", "label": "Sharper enlarged textures", "group": "Quality",
+      "help": "Crisper edges on the game's low-resolution art, such as the logo and menu text. Adds no detail.",
+      "choices": [
+        { "label": "Off", "set": { "sharp_textures": "false" } },
+        { "label": "On", "set": { "sharp_textures": "true" } }
+      ],
+      "defaults": { "sharp_textures": "false" }
+    },
+    {
+      "id": "hdr", "label": "HDR output", "group": "HDR",
+      "help": "Raises the brightest parts of the picture on an HDR screen. Needs HDR turned on in Windows and the Direct3D 12 or Vulkan renderer.",
+      "choices": [
+        { "label": "Off", "set": { "hdr": "false" } },
+        { "label": "On", "set": { "hdr": "true" } }
+      ],
+      "defaults": { "hdr": "false" }
+    },
+    {
+      "id": "hdr_white", "label": "HDR white brightness", "group": "HDR",
+      "help": "How bright the picture's ordinary white is, in nits.",
+      "slider": { "key": "hdr_white_nits", "min": 80, "max": 500, "step": 10, "format": "%.0f" },
+      "defaults": { "hdr_white_nits": "200", "hdr": "false" },
+      "when": { "hdr": "true" }
+    },
+    {
+      "id": "show_fps", "label": "Show frame rate", "group": "Game",
+      "help": "The frame rate in a corner of the game.",
+      "choices": [
+        { "label": "Off", "set": { "show_fps": "false" } },
+        { "label": "On", "set": { "show_fps": "true" } }
+      ],
+      "defaults": { "show_fps": "false" }
+    },
+    {
+      "id": "skip_intro", "label": "Skip intro videos", "group": "Game",
+      "help": "Leaves out the two logo videos when the game starts.",
+      "choices": [
+        { "label": "On", "set": { "skip_intro": "true" } },
+        { "label": "Off", "set": { "skip_intro": "false" } }
+      ],
+      "defaults": { "skip_intro": "true" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Advanced",
+      "help": "What draws the picture. One that fails to start gives way to another. Direct3D 11 has no HDR output.",
+      "choices": [
+        { "label": "Direct3D 12", "set": { "renderer": "'d3d12'" } },
+        { "label": "Direct3D 11", "set": { "renderer": "'d3d11'" } },
+        { "label": "Vulkan", "set": { "renderer": "'vulkan'" } }
+      ],
+      "defaults": { "renderer": "'d3d12'" }
+    }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "help": "Your save games.", "open": "saves" },
+    { "id": "logs", "label": "Open Logs Folder", "help": "The log of the last run, to attach to a problem report.", "open": "logs" },
+    { "id": "shaders", "label": "Clear Shader Cache", "help": "Compiled shaders. Clearing only helps if graphics look wrong after an update; they are built again as you play.", "clear": "cache/shaders" },
+    { "id": "soundcache", "label": "Clear Game Cache", "help": "The game's own copy of its sound banks, about 430 MB. The game fills it again at its next start.", "clear": "hdd/Z" }
+  ]
+}
