@@ -3,6 +3,8 @@
 An unofficial native Windows port of the original Xbox version of **Jade Empire**, made by statically recompiling the
 game's executable with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp).
 
+https://ko-fi.com/jeremyb
+
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 > **You need your own copy of the game.** This repository contains no game code, no game data and no executable.
