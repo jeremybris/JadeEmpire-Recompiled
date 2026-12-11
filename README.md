@@ -34,6 +34,10 @@ Everything past the first area is untested. Expect bugs; see [Known issues](#kno
 - A disc image (`.iso`) of **Jade Empire (USA, Europe) (En,Es,It)** for the original Xbox, from your own disc.
   A full disc dump or a game-partition image both work. The installer checks that `default.xbe` has SHA-256
   `D1621D33B8F4F5E2134DAB1B9211F1DFEA7C9216F66D31E6036057E34824052E`; other releases are refused.
+  RecompLauncher marks two images as verified: the full Redump dump (7,825,162,240 bytes, CRC32 `9cd53b00`) and
+  one trimmed XISO of it (6,587,744,256 bytes, CRC32 `2050dfee`), whose 3,093 files were compared byte for byte
+  with the Redump dump's. A trimmed image made with another tool can differ in layout; it still works, without
+  the verified mark.
 - To build from source, build tools (the installer checks for them and prints the `winget` command for any that are missing):
   - Visual Studio 2022 Build Tools with "Desktop development with C++"
   - LLVM / Clang
