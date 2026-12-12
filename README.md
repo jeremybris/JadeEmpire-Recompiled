@@ -132,6 +132,7 @@ Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
 - Frame rate counter, skip intro videos
 
 D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `settings.toml`.
+**Default** puts every setting of the menu back to what a new install has.
 
 ## Changes from the console game
 

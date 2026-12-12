@@ -49,7 +49,8 @@ limit, render scale, anisotropic filtering, renderer, bloom quality (Off, Origin
 Very high), sharper enlarged textures (crisper logo and menu text; off by default),
 HDR output with white and peak brightness (needs HDR on in Windows; Direct3D 12 or Vulkan),
 frame rate counter, skip intro videos.
-"Save" keeps them in settings.toml beside the exe.
+"Save" keeps them in settings.toml beside the exe. "Default" puts every setting of the menu
+back to what a new install has.
 
 
 WHERE THINGS ARE

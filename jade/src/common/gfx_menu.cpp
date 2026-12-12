@@ -67,6 +67,31 @@ void Help(const char* text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+// every setting of the menu as a new install has it; true if the window or screen mode changed with it
+bool SetDefaults() {
+    app::Settings& s = app::Get();
+    const app::Settings fresh;
+    bool display = s.display_mode != fresh.display_mode || s.width != fresh.width || s.height != fresh.height;
+    s.display_mode = fresh.display_mode;
+    s.width = fresh.width;
+    s.height = fresh.height;
+    s.vsync = fresh.vsync;
+    s.fps_cap = fresh.fps_cap;
+    s.render_percent = fresh.render_percent;
+    s.aniso = fresh.aniso;
+    s.renderer = fresh.renderer;
+    g_jade_aspect = 0;
+    app::g_frame_aspect = 0.0f;
+    g_jade_bloom = 3;
+    g_jade_sharp = false;
+    gpu::g_hdr = false;
+    gpu::g_hdr_paper = 200;
+    gpu::g_hdr_peak = 0;  // the display's own peak
+    g_jade_show_fps = false;
+    g_jade_skip_intro = true;
+    return display;
+}
+
 void DrawMenu() {
     app::Settings& s = app::Get();
     ImGuiIO& io = ImGui::GetIO();
@@ -214,19 +239,29 @@ void DrawMenu() {
     ImGui::PopItemWidth();
     ImGui::Spacing();
     ImGui::Separator();
+    // four buttons share the row when the game opened the menu
+    float button = std::min(120 * scale, (ImGui::GetContentRegionAvail().x - 3 * ImGui::GetStyle().ItemSpacing.x) / 4);
+    bool defaults = ImGui::Button("Default", {button, 0});
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused())
+        ImGui::SetTooltip("Puts every setting here back to what a new install has.\nSave keeps it.");
+    if (defaults) {
+        display |= SetDefaults();
+        changed = true;
+    }
+    ImGui::SameLine();
     if (display) app::ApplyDisplay();
     g_dirty |= display || changed;
     ImGui::BeginDisabled(!g_dirty);
-    if (ImGui::Button("Save", {120 * scale, 0})) {
+    if (ImGui::Button("Save", {button, 0})) {
         app::Save();
         g_dirty = false;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Close", {120 * scale, 0})) g_open = false;
+    if (ImGui::Button("Close", {button, 0})) g_open = false;
     if (g_from_game) {
         ImGui::SameLine();
-        if (ImGui::Button("Brightness", {120 * scale, 0})) {
+        if (ImGui::Button("Brightness", {button, 0})) {
             g_to_brightness = true;
             g_open = false;
         }
