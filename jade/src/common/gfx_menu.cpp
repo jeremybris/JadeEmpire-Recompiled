@@ -6,8 +6,10 @@
 // game, which leaves the game's own Video Settings panel behind it and returns to the Options list; the "Brightness"
 // button closes it without that, for the game's brightness slider.
 // Changes apply at once; "Save" writes them to settings.toml beside the exe, where the runtime reads them at start.
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -17,6 +19,12 @@
 #include "app/app.h"
 #include "gpu/shaders.h"
 #include "imgui.h"
+
+#ifndef _WIN32
+// Linux: the runtime hands GameInfo::message its key presses in Windows' terms (app.h)
+constexpr uint32_t WM_KEYDOWN = app::kMsgKeyDown;
+constexpr uintptr_t VK_F1 = 0x70;
+#endif
 
 // kept in the settings file through GameInfo::options (game_info.cpp)
 uint32_t g_jade_aspect = 0;    // 0: 4:3 as the game draws it, 1: stretched to fill the display, 2: widescreen
@@ -174,12 +182,14 @@ void DrawMenu() {
         static const char* const names[] = {"As the game asks", "2x", "4x", "8x", "16x"};
         changed |= Combo("Anisotropic filtering", s.aniso, values, names, 5);
     }
+#ifdef _WIN32
     {
         static const app::Renderer values[] = {app::Renderer::D3D12, app::Renderer::D3D11, app::Renderer::Vulkan};
         static const char* const names[] = {"Direct3D 12", "Direct3D 11", "Vulkan"};
         changed |= Combo("Renderer", s.renderer, values, names, 3);
         Help("Switches while the game runs. One that fails to start falls back to another.");
     }
+#endif  // Linux has Vulkan alone, so nothing to choose
 
     {
         static const uint32_t values[] = {0, 1, 2, 3};
@@ -205,10 +215,18 @@ void DrawMenu() {
         Help("Shows the game in HDR on an HDR display.\n"
              "The game's picture is 8-bit: its colours stay as they are, white is shown at the brightness set\n"
              "below, and only the brightest parts (glow, fire, sky) are raised towards the peak brightness.\n"
+#ifdef _WIN32
              "Needs HDR turned on in Windows (Settings > System > Display) and Direct3D 12 or Vulkan.");
+#else
+             "Needs HDR turned on for this display in the desktop's display settings.");
+#endif
         const char* note = state == gpu::kHdrOn        ? "HDR is on."
                            : state == gpu::kHdrOff     ? "This display is ready for HDR."
+#ifdef _WIN32
                            : state == gpu::kHdrDisplayOff ? "HDR is turned off in Windows for this display."
+#else
+                           : state == gpu::kHdrDisplayOff ? "HDR is off in the desktop's settings."
+#endif
                                                        : "Not available with this renderer.";
         ImGui::SameLine();
         ImGui::TextDisabled("%s", note);

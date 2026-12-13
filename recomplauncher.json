@@ -17,17 +17,18 @@
     }
   ],
   "start": {
-    "program": ["JadeEmpire.exe"],
+    "program": ["JadeEmpire.exe", "JadeEmpire"],
     "args": ["--game={input:game}"]
   },
   "prepare": {
-    "program": ["JadeEmpire.exe"],
+    "program": ["JadeEmpire.exe", "JadeEmpire"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Translating the game's code from your disc for this PC",
-    "done": ["{data}/build/JadeEmpire.dll", "{data}/build/JadeEmpire_built.txt"]
+    "done": ["{data}/build/JadeEmpire_built.txt"]
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } }
   },
   "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
   "config": [
@@ -142,7 +143,7 @@
     },
     {
       "id": "hdr", "label": "HDR output", "group": "HDR",
-      "help": "Raises the brightest parts of the picture on an HDR screen. Needs HDR turned on in Windows and the Direct3D 12 or Vulkan renderer.",
+      "help": "Raises the brightest parts of the picture on an HDR screen. Needs HDR turned on in the system's display settings and the Direct3D 12 or Vulkan renderer.",
       "choices": [
         { "label": "Off", "set": { "hdr": "false" } },
         { "label": "On", "set": { "hdr": "true" } }
@@ -176,7 +177,7 @@
     },
     {
       "id": "renderer", "label": "Renderer", "group": "Advanced",
-      "help": "What draws the picture. One that fails to start gives way to another. Direct3D 11 has no HDR output.",
+      "help": "What draws the picture. One that fails to start gives way to another. Direct3D 11 has no HDR output. On Linux it is always Vulkan.",
       "choices": [
         { "label": "Direct3D 12", "set": { "renderer": "'d3d12'" } },
         { "label": "Direct3D 11", "set": { "renderer": "'d3d11'" } },

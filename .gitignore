@@ -9,6 +9,9 @@
 /jade/out/
 /compiler/
 /JadeEmpire.exe
+/JadeEmpire
+/JadeEmpire.so
+/libdxcompiler.so
 /JadeEmpire.dll
 /JadeEmpire.pdb
 /JadeEmpire_built.txt

@@ -1,7 +1,7 @@
 # Jade Empire (Xbox) - Recompiled
 
-An unofficial native Windows port of the original Xbox version of **Jade Empire**, made by statically recompiling the
-game's executable with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp).
+An unofficial native Windows and Linux port of the original Xbox version of **Jade Empire**, made by statically
+recompiling the game's executable with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp).
 
 https://ko-fi.com/jeremyb
 
@@ -29,7 +29,8 @@ Everything past the first area is untested. Expect bugs; see [Known issues](#kno
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit, with a Direct3D 12, Direct3D 11 or Vulkan graphics card
+- Windows 10 or 11, 64-bit, with a Direct3D 12, Direct3D 11 or Vulkan graphics card; or 64-bit x86 Linux with
+  glibc 2.35 or newer and a Vulkan 1.3 graphics driver (see [Linux](#linux))
 - About 10 GB of free disk space
 - A disc image (`.iso`) of **Jade Empire (USA, Europe) (En,Es,It)** for the original Xbox, from your own disc.
   A full disc dump or a game-partition image both work. The installer checks that `default.xbe` has SHA-256
@@ -68,10 +69,43 @@ the graphics settings on the game's page, and back up your saves. There the game
 If you played a zip release before and add that folder to RecompLauncher, your old files are not moved: copy `hdd`
 and `settings.toml` into `recompdata` yourself to carry on with your saves and settings.
 
-Only a Windows build exists. Under RecompLauncher on Linux or the Steam Deck it would run through Proton, which is
-untested.
+The launcher file names a program for Windows and for Linux, so a release that carries the Linux archive installs
+natively on Linux and the Steam Deck.
+
+## Linux
+
+The Linux build is native: SDL3 for the window, input and sound, and Vulkan for the picture (the only renderer
+there). It is new and has been run only on a software Vulkan driver (llvmpipe) under X11, through the title screen,
+the menus, a new game and the first fight. A real graphics card, Wayland, controllers, HDR and the game's network
+features are untested.
+
+**Play a release:** extract `JadeEmpire-Recompiled-<version>-Linux-x64.tar.xz`, copy your disc image into its
+`assets` folder and start `./JadeEmpire` (or `./JadeEmpire --game "/path/Jade Empire.iso"`). As on Windows the first
+start translates the game's code from your disc image, here into `JadeEmpire.so`. If the archive has no
+`compiler/llvm` folder, that step uses your system's Clang and LLD (`sudo apt install clang lld`, or your
+distribution's equivalent). Saves are the same files as on Windows.
+
+**Build from source:**
+
+1. Install the tools and the packages SDL builds against. On Ubuntu or Debian:
+   ```sh
+   sudo apt install clang lld cmake ninja-build git python3 pkg-config libx11-dev libxext-dev libxrandr-dev \
+     libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libxtst-dev libwayland-dev \
+     wayland-protocols libegl-dev libgl-dev libgles-dev libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev \
+     libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+   ```
+2. Take the game's executable from your disc image: `python3 tools/xiso.py extract "<your image>.iso" jade/assets default.xbe`
+3. Run `tools/build.sh`. It needs CMake 3.25 or newer and writes `JadeEmpire`, `libdxcompiler.so` and `compiler/`
+   into the repository's folder.
+4. Start `./JadeEmpire --game "<your image>.iso"`. The first start builds `JadeEmpire.so`.
+
+`tools/package-linux.sh <version> [--llvm <LLVM folder>]` packs a release; with `--llvm` it bundles that Clang and
+LLD so players need none. A build runs on systems with the glibc of the system it was built on or a newer one, so
+releases are built on Ubuntu 22.04.
 
 ## Build from source
+
+These steps are for Windows; for Linux see [Linux](#linux).
 
 1. Download or clone this repository into a folder with a **short path**, for example `C:\Games\JadeEmpire`.
    (The build fetches libraries with Git, which fails in deeply nested folders.)
@@ -121,13 +155,13 @@ Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
 
 - Display mode, resolution, vertical sync, frame rate limit
 - Aspect ratio: 4:3 (original, with side bars), Widescreen, or Stretch
-- Render scale (25% to 200%), anisotropic filtering, renderer (Direct3D 12 / 11 / Vulkan)
+- Render scale (25% to 200%), anisotropic filtering, renderer (Direct3D 12 / 11 / Vulkan; always Vulkan on Linux)
 - Bloom: Off, Original, High or Very high (the default). The higher tiers build the game's glow from more pixels;
   Off gives the sharpest picture
 - Sharper enlarged textures (off by default): enlarges the game's low-resolution art, such as the logo and menu
   text, with a Catmull-Rom filter instead of the original bilinear one
 - HDR output (off by default), with white brightness and peak brightness in nits. Needs HDR turned on in Windows
-  and the Direct3D 12 or Vulkan renderer. The game's picture is 8-bit, so this is an HDR presentation of it: colours
+  (on Linux, for the display in the desktop's settings) and the Direct3D 12 or Vulkan renderer. The game's picture is 8-bit, so this is an HDR presentation of it: colours
   and mid tones stay as they are, and only the brightest parts are raised towards the peak
 - Frame rate counter, skip intro videos
 
@@ -185,7 +219,8 @@ reached the device; include them in a report.
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, HDR10 output for Direct3D 12 with highlight expansion for it and Vulkan, always-passing bounding-box
   visibility tests, launcher support (a `--game` option, a windowless `--prepare` build with progress lines, and one data folder when `RECOMPLAUNCHER_DATA` is set), empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, a size check before a rendered image is copied back into game memory, renaming
-  of open files and a movable compiler folder.
+  of open files, a movable compiler folder, and the Linux build (SDL3 window, input and sound, Vulkan through SDL,
+  POSIX memory, threads, files and sockets, and a builder that makes the game's code a shared library).
 
 ### Developer tools
 

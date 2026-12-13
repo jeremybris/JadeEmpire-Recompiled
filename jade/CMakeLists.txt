@@ -43,4 +43,7 @@ endif()
 
 # target name = GAME_EXE in build.bat, xbe = GAME_XBE
 add_xbe_image(JadeEmpire default.xbe game.toml ${GAME_PARTITIONS} game)
-set_target_properties(JadeEmpire JadeEmpire_code PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${JADE_PLAY_DIR})
+set_target_properties(JadeEmpire PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${JADE_PLAY_DIR})
+if(TARGET JadeEmpire_code)  # Windows; on Linux the executable builds its code itself on its first start
+    set_target_properties(JadeEmpire_code PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${JADE_PLAY_DIR})
+endif()

@@ -1,6 +1,13 @@
 // Hooks for Jade Empire's default.xbe. A strong definition replaces the recompiled function at that address.
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#else
+#include <strings.h>
+
+#include <chrono>
+#include <thread>
+#endif
 
 #include "app/app.h"
 #include "xdk/hle.h"
@@ -113,8 +120,13 @@ void JadeQuitToDesktop(X86Context& ctx, uint8_t*) {
     uint32_t app_object = kernel::R32(ctx.ebp + 8);
     if (kernel::R32(kernel::R32(app_object + kReasonField)) != kQuitGame) return;
     LOGR("quit: Quit Game chosen, closing");
+#ifdef _WIN32
     PostMessageW(static_cast<HWND>(app::Window()), WM_CLOSE, 0, 0);
     for (;;) Sleep(1000);  // the window thread ends the process; this thread must not go on to relaunch
+#else
+    app::RequestClose();
+    for (;;) std::this_thread::sleep_for(std::chrono::seconds(1));  // as above: the main thread ends the process
+#endif
 }
 
 // ---- Intro videos ---------------------------------------------------------------------------------------------------
@@ -130,7 +142,11 @@ X86_FUNC(sub_00017554) {
         uint32_t string = kernel::R32(ctx.esp + 8);            // CExoString: its characters' address first
         uint32_t chars = string ? kernel::R32(string) : 0;
         const char* name = chars ? static_cast<const char*>(kernel::HostPtr(chars)) : "";
+#ifdef _WIN32
         if (!_stricmp(name, "BWlogo") || !_stricmp(name, "GSL_Short")) {
+#else
+        if (!strcasecmp(name, "BWlogo") || !strcasecmp(name, "GSL_Short")) {
+#endif
             kernel::Return(ctx, 0, 2);
             return;
         }

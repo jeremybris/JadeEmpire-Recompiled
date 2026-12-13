@@ -26,8 +26,9 @@ Remove-Item $stageParent -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage, (Join-Path $stage 'assets'), (Join-Path $stage 'compiler') | Out-Null
 Copy-Item (Join-Path $root 'JadeEmpire.exe'), (Join-Path $root 'dxcompiler.dll'), (Join-Path $root 'dxil.dll') $stage
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item (Join-Path $crt.FullName $dll) $stage }
-# the compiler folder without its work folder (generated game code) and without stray DLLs
-Get-ChildItem (Join-Path $root 'compiler') | Where-Object { $_.Name -ne 'work' -and $_.Extension -ne '.dll' } |
+# the compiler folder without its work folder (generated game code), without stray DLLs and without what a Linux
+# build in the same folder left there
+Get-ChildItem (Join-Path $root 'compiler') | Where-Object { $_.Name -notin 'work', 'llvm', 'xbe_recomp' -and $_.Extension -ne '.dll' } |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $stage 'compiler') -Recurse }
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') { Copy-Item (Join-Path $crt.FullName $dll) (Join-Path $stage 'compiler') }
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
