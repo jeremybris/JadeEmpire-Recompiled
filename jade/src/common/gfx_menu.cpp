@@ -21,8 +21,12 @@
 #include <iterator>
 
 #include "app/app.h"
+#include "core/log.h"
 #include "gpu/shaders.h"
 #include "imgui.h"
+
+// The release this source is, first in every log so a report says what it came from. Set it with each release.
+constexpr char kJadeVersion[] = "0.6.2";
 
 #ifndef _WIN32
 // Linux: the runtime hands GameInfo::message its key presses in Windows' terms (app.h)
@@ -368,6 +372,7 @@ bool JadeMenuBackHeld() { return Clock::now().time_since_epoch().count() < g_bac
 
 // GameInfo::init: after the settings load
 void JadeApplySettings() {
+    LOGR("Jade Empire Recompiled %s", kJadeVersion);
     // The first start takes the computer's language and keeps it, so that it is the player's choice from then on
     bool known = false;
     for (const Language& l : kLanguages) known |= l.id == g_jade_language;

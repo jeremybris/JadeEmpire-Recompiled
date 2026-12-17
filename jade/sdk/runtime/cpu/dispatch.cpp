@@ -250,6 +250,15 @@ void LogGuestStack(X86Context& ctx, int words) {
         uint32_t v = R32(a);
         if (dispatch::InCode(v)) LOGE("  [esp+%03X] %08X", i * 4, v);
     }
+    // local change (Jade Empire port): what the registers point at, which shows what a bad pointer's object holds
+    const char* names[] = {"eax", "ecx", "edx", "ebx", "esi", "edi"};
+    uint32_t regs[] = {ctx.eax, ctx.ecx, ctx.edx, ctx.ebx, ctx.esi, ctx.edi};
+    for (int i = 0; i < 6; i++) {
+        uint32_t a = regs[i];
+        if (a < 0x10000 || a > 0xFFFFFFE0u || !mem::IsCommitted(a) || !mem::IsCommitted(a + 31)) continue;
+        LOGE("  [%s] %08X %08X %08X %08X %08X %08X %08X %08X", names[i], R32(a), R32(a + 4), R32(a + 8), R32(a + 12),
+             R32(a + 16), R32(a + 20), R32(a + 24), R32(a + 28));
+    }
 }
 }  // namespace kernel
 

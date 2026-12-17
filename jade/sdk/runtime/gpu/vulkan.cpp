@@ -3317,9 +3317,7 @@ void VulkanBackend::Sync(uint32_t data, uint32_t size) {
     Retire(down);
     if (!read) return;
     // color targets are 32 bit linear in guest memory, the pitch rounds to 64 bytes
-    uint32_t pitch = GuestPitch(t.gw);
-    uint8_t* guest = static_cast<uint8_t*>(kernel::HostPtr(data));
-    for (uint32_t y = 0; y < t.gh; y++) std::memcpy(guest + size_t(y) * pitch, &px[size_t(y) * t.gw * 4], t.gw * 4);
+    CopyRowsToGuest(data, size, t.gw, t.gh, px.data(), size_t(t.gw) * 4);
     t.read = std::move(px);
     t.drawn = false;
     t.sig = MemSig(t.data, t.bytes);
@@ -3351,9 +3349,7 @@ bool VulkanBackend::DeliverLate(uint32_t data, uint32_t size) {
     if (best < 0) return false;
     if (l.value[best] > l.delivered) {
         const uint8_t* p = l.rb[best].mem.map;
-        uint32_t pitch = GuestPitch(l.gw);
-        uint8_t* dst = static_cast<uint8_t*>(kernel::HostPtr(data));
-        for (uint32_t y = 0; y < l.gh; y++) std::memcpy(dst + size_t(y) * pitch, p + size_t(y) * l.gw * 4, l.gw * 4);
+        CopyRowsToGuest(data, size, l.gw, l.gh, p, size_t(l.gw) * 4);
         l.delivered = l.value[best];
     }
     return true;

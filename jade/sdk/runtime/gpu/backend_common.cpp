@@ -269,6 +269,22 @@ bool ReadBackFits(uint32_t gw, uint32_t gh, uint32_t size, uint32_t data) {
     return false;
 }
 
+// local change (Jade Empire port): rows of a 32 bit image into guest memory at GuestPitch, never past the size bytes
+// the title has there (0: unknown). ReadBackFits lets an image through that is up to a row's rounding larger than the
+// resource; written whole it would run over the allocation that follows.
+void CopyRowsToGuest(uint32_t data, uint32_t size, uint32_t gw, uint32_t gh, const uint8_t* src, size_t src_pitch) {
+    uint8_t* dst = static_cast<uint8_t*>(kernel::HostPtr(data));
+    size_t pitch = GuestPitch(gw), row = size_t(gw) * 4;
+    for (uint32_t y = 0; y < gh; y++) {
+        size_t at = size_t(y) * pitch, n = row;
+        if (size) {
+            if (at >= size) break;
+            n = std::min(n, size_t(size) - at);
+        }
+        std::memcpy(dst + at, src + size_t(y) * src_pitch, n);
+    }
+}
+
 uint64_t MemSig(uint32_t data, uint32_t total) {
     const uint8_t* p = static_cast<const uint8_t*>(kernel::HostPtr(data));
     uint64_t sig = Hash(&total, sizeof(total));
