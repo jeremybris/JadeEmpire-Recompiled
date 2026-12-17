@@ -42,6 +42,9 @@ struct Settings {
 Settings& Get();
 void Load();
 void Save();
+// local change (Jade Empire port): the language the console reports (XC_LANGUAGE: 1 English, 2 Japanese, 3 German,
+// 4 French, 5 Spanish, 6 Italian, 7 Korean, 8 Chinese, 9 Portuguese). A game sets it in GameInfo::init.
+inline uint32_t g_console_language = 1;
 void LogSettings();  // every setting, as the settings file has them
 void LogSystem();    // the machine and the settings, at a run's start
 void ApplyDisplay();  // any thread

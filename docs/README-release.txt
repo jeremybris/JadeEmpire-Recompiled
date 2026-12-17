@@ -48,7 +48,9 @@ Display mode, resolution, aspect ratio (4:3, Widescreen or Stretch), vertical sy
 limit, render scale, anisotropic filtering, renderer, bloom quality (Off, Original, High,
 Very high), sharper enlarged textures (crisper logo and menu text; off by default),
 HDR output with white and peak brightness (needs HDR on in Windows; Direct3D 12 or Vulkan),
-frame rate counter, skip intro videos.
+frame rate counter, skip intro videos, language (English, Spanish and Italian are on the disc;
+the other entries play in English; the first start takes your computer's language; a change
+takes effect at the next start).
 "Save" keeps them in settings.toml beside the exe. "Default" puts every setting of the menu
 back to what a new install has.
 

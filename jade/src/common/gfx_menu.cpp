@@ -13,8 +13,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iterator>
 
 #include "app/app.h"
 #include "gpu/shaders.h"
@@ -30,6 +34,9 @@ constexpr uintptr_t VK_F1 = 0x70;
 uint32_t g_jade_aspect = 0;    // 0: 4:3 as the game draws it, 1: stretched to fill the display, 2: widescreen
 extern float g_jade_camera_widen;  // src/game/hooks.cpp: what the camera setup multiplies its aspect ratio by
 bool g_jade_show_fps = false;  // frame rate in the corner
+// The language the console is set to, which the game reads at start-up as it did on an Xbox: 0 until one is chosen
+// (JadeApplySettings then takes the computer's), else a number of kLanguages. Kept by number, so the list only grows.
+uint32_t g_jade_language = 0;
 bool g_jade_sharp = false;     // enlarged textures (2D art, text) through the sharper filter, gpu::g_sharp_magnify
 extern uint32_t g_jade_bloom;   // src/game/hooks.cpp: 0 off, 1 original, 2 high, 3 very high
 extern bool g_jade_skip_intro;  // src/game/hooks.cpp: the two logo movies at start-up are not played
@@ -75,6 +82,49 @@ void Help(const char* text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+// The ten most spoken languages, then the ones this game has besides. xbox is the console's language number
+// (XC_LANGUAGE) where this disc has the language's text and speech, 0 where it has none and the game plays in
+// English; windows the primary language id, code the ISO 639 code a Linux locale starts with.
+struct Language {
+    uint32_t id;
+    const char* name;
+    uint32_t xbox;
+    uint32_t windows;
+    const char* code;
+};
+constexpr Language kLanguages[] = {
+    {1, "English", 1, 0x09, "en"},
+    {2, "Chinese (not in this game)", 0, 0x04, "zh"},
+    {3, "Hindi (not in this game)", 0, 0x39, "hi"},
+    {4, "Spanish", 5, 0x0A, "es"},
+    {5, "Arabic (not in this game)", 0, 0x01, "ar"},
+    {6, "French (not in this game)", 0, 0x0C, "fr"},
+    {7, "Bengali (not in this game)", 0, 0x45, "bn"},
+    {8, "Portuguese (not in this game)", 0, 0x16, "pt"},
+    {9, "Russian (not in this game)", 0, 0x19, "ru"},
+    {10, "Indonesian (not in this game)", 0, 0x21, "id"},
+    {11, "Italian", 6, 0x10, "it"},
+};
+
+// the computer's language as a number of kLanguages, English when it is none of them
+uint32_t SystemLanguage() {
+#ifdef _WIN32
+    uint32_t primary = GetUserDefaultUILanguage() & 0x3FF;
+    for (const Language& l : kLanguages)
+        if (l.windows == primary) return l.id;
+#else
+    // as gettext reads them: LANGUAGE is a list, the first of the others that is set names the locale
+    for (const char* name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const char* value = std::getenv(name);
+        if (!value || !*value || !std::strcmp(value, "C") || !std::strcmp(value, "POSIX")) continue;
+        for (const Language& l : kLanguages)
+            if (!std::strncmp(value, l.code, 2) && !std::isalpha(static_cast<unsigned char>(value[2]))) return l.id;
+        break;
+    }
+#endif
+    return 1;
+}
+
 // every setting of the menu as a new install has it; true if the window or screen mode changed with it
 bool SetDefaults() {
     app::Settings& s = app::Get();
@@ -97,6 +147,7 @@ bool SetDefaults() {
     gpu::g_hdr_peak = 0;  // the display's own peak
     g_jade_show_fps = false;
     g_jade_skip_intro = true;
+    g_jade_language = SystemLanguage();
     return display;
 }
 
@@ -250,6 +301,15 @@ void DrawMenu() {
     }
 
     ImGui::SeparatorText("Other");
+    {
+        static uint32_t values[std::size(kLanguages)];
+        static const char* names[std::size(kLanguages)];
+        for (size_t i = 0; i < std::size(kLanguages); i++) values[i] = kLanguages[i].id, names[i] = kLanguages[i].name;
+        changed |= Combo("Language", g_jade_language, values, names, int(std::size(kLanguages)));
+        Help("The language the console is set to, which the game reads when it starts, as on an Xbox.\n"
+             "This disc has English, Spanish and Italian; with another the game plays in English.\n"
+             "Takes effect at the next start.");
+    }
     changed |= ImGui::Checkbox("Show frame rate", &g_jade_show_fps);
     changed |= ImGui::Checkbox("Skip intro videos", &g_jade_skip_intro);
     Help("The two logo movies when the game starts. Takes effect at the next start.");
@@ -308,6 +368,15 @@ bool JadeMenuBackHeld() { return Clock::now().time_since_epoch().count() < g_bac
 
 // GameInfo::init: after the settings load
 void JadeApplySettings() {
+    // The first start takes the computer's language and keeps it, so that it is the player's choice from then on
+    bool known = false;
+    for (const Language& l : kLanguages) known |= l.id == g_jade_language;
+    if (!known) {
+        g_jade_language = SystemLanguage();
+        app::Save();
+    }
+    for (const Language& l : kLanguages)
+        if (l.id == g_jade_language) app::g_console_language = l.xbox ? l.xbox : 1;
     app::g_frame_aspect = g_jade_aspect ? -1.0f : 0.0f;
     if (g_jade_bloom > 3) g_jade_bloom = 3;
 }

@@ -163,6 +163,11 @@ Choose **Video Settings** in the game's Options list, or press **F1** anywhere.
 - HDR output (off by default), with white brightness and peak brightness in nits. Needs HDR turned on in Windows
   (on Linux, for the display in the desktop's settings) and the Direct3D 12 or Vulkan renderer. The game's picture is 8-bit, so this is an HDR presentation of it: colours
   and mid tones stay as they are, and only the brightest parts are raised towards the peak
+- Language: what the console would be set to, which the game reads when it starts. The list has the world's ten
+  most spoken languages (English, Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Indonesian)
+  and Italian. This disc has text and speech for English, Spanish and Italian; the others are placeholders and play
+  in English. The first start takes your computer's language; after that it is whatever you choose. Takes effect at
+  the next start
 - Frame rate counter, skip intro videos
 
 D-pad or arrow keys move, A or Space selects, B or Esc closes. **Save** writes `settings.toml`.
@@ -219,7 +224,7 @@ reached the device; include them in a report.
   upstream. In short: indexed and ranged draws inside recorded command buffers, the widescreen 2D squeeze and
   scissor handling, a per-game aspect setting, the Direct3D 12 shader cache, extra resolution for small render targets (the bloom tiers), the optional sharper texture enlargement, HDR10 output for Direct3D 12 with highlight expansion for it and Vulkan, always-passing bounding-box
   visibility tests, launcher support (a `--game` option, a windowless `--prepare` build with progress lines, and one data folder when `RECOMPLAUNCHER_DATA` is set), empty-pattern directory listings, a verbose-log switch (which the F3 thread listing now needs), sound device details in the log, sounds played through mix-in (output) buffers, a size check before a rendered image is copied back into game memory, renaming
-  of open files, a movable compiler folder, and the Linux build (SDL3 window, input and sound, Vulkan through SDL,
+  of open files, a movable compiler folder, a settable console language, and the Linux build (SDL3 window, input and sound, Vulkan through SDL,
   POSIX memory, threads, files and sockets, and a builder that makes the game's code a shared library).
 
 ### Developer tools

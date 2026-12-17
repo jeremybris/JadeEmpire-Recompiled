@@ -167,6 +167,25 @@
       "defaults": { "show_fps": "false" }
     },
     {
+      "id": "language", "label": "Language", "group": "Game",
+      "help": "The language the console is set to, which the game reads when it starts. This disc has English, Spanish and Italian; with another the game plays in English. Left on the first choice, the first start takes your computer's language and keeps it.",
+      "choices": [
+        { "label": "Match my computer (first start)", "set": { "language": "0" } },
+        { "label": "English", "set": { "language": "1" } },
+        { "label": "Chinese (not in this game)", "set": { "language": "2" } },
+        { "label": "Hindi (not in this game)", "set": { "language": "3" } },
+        { "label": "Spanish", "set": { "language": "4" } },
+        { "label": "Arabic (not in this game)", "set": { "language": "5" } },
+        { "label": "French (not in this game)", "set": { "language": "6" } },
+        { "label": "Bengali (not in this game)", "set": { "language": "7" } },
+        { "label": "Portuguese (not in this game)", "set": { "language": "8" } },
+        { "label": "Russian (not in this game)", "set": { "language": "9" } },
+        { "label": "Indonesian (not in this game)", "set": { "language": "10" } },
+        { "label": "Italian", "set": { "language": "11" } }
+      ],
+      "defaults": { "language": "0" }
+    },
+    {
       "id": "skip_intro", "label": "Skip intro videos", "group": "Game",
       "help": "Leaves out the two logo videos when the game starts.",
       "choices": [
