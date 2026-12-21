@@ -521,10 +521,19 @@ HLE_STDCALL(D3DDevice_MakeSpace, 0) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     return ScratchPush();
 }
+// (minimum, requested) in bytes. local change (Jade Empire port): the caller writes that much at the returned address
+// without another check (a title's inline vertex arrays, hundreds of kilobytes for a large particle effect), so the
+// scratch buffer grows to hold it. Handing back the default 64 KB had the title write on over the allocation after it.
 HLE_STDCALL(D3D_MakeRequestedSpace, 2) {
     LOG_FIRST(16, "d3d: MakeRequestedSpace from %08X", R32(ctx.esp));
     std::lock_guard<std::recursive_mutex> lock(g_lock);
-    return ScratchPush();
+    uint32_t bytes = std::max(a[0], a[1]);
+    if (bytes > 0x4000000) {  // no caller asks for 64 MB: a register that is not the size
+        LOG_FIRST(8, "d3d: MakeRequestedSpace of %u bytes from %08X is not believed", bytes, R32(ctx.esp));
+        bytes = 0;
+    }
+    if (bytes + 0x1FFF > g_scratch_size) LOG_FIRST(8, "d3d: command space grows to hold %u bytes", bytes);
+    return ScratchPush(bytes);
 }
 
 HLE_STDCALL(D3DDevice_BlockUntilVerticalBlank, 0) {

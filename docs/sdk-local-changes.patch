@@ -1,6 +1,6 @@
 diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeRecomp.cmake
 --- up/cmake/XbeRecomp.cmake	2026-12-13 15:50:17.186606500 -0500
-+++ sdk/cmake/XbeRecomp.cmake	2026-12-17 14:21:05.840532600 -0500
++++ sdk/cmake/XbeRecomp.cmake	2026-12-20 20:03:34.897805300 -0500
 @@ -17,7 +17,12 @@
  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
  set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -163,7 +163,7 @@ diff -ruN --strip-trailing-cr -x .git up/cmake/XbeRecomp.cmake sdk/cmake/XbeReco
      target_link_options(${target} PRIVATE -fuse-ld=lld -g -Wl,/delayload:${target}.dll)
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
 --- up/runtime/app/app.h	2026-12-13 15:50:17.187608200 -0500
-+++ sdk/runtime/app/app.h	2026-12-17 14:21:05.884357900 -0500
++++ sdk/runtime/app/app.h	2026-12-20 20:03:34.957852000 -0500
 @@ -42,6 +42,9 @@
  Settings& Get();
  void Load();
@@ -247,7 +247,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/app/game_code.cpp
 --- up/runtime/app/game_code.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/game_code.cpp	2026-12-17 14:21:05.847459900 -0500
++++ sdk/runtime/app/game_code.cpp	2026-12-20 20:03:34.906370800 -0500
 @@ -2,6 +2,8 @@
  // xbe of GameInfo::images to C++, clang compiles that and lld links it into <exe>.dll beside the executables, all from
  // the compiler folder. The first start does this behind a progress window. Finished objects are kept, so a closed window
@@ -370,7 +370,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/a
 +#endif  // _WIN32
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code_linux.cpp sdk/runtime/app/game_code_linux.cpp
 --- up/runtime/app/game_code_linux.cpp	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/app/game_code_linux.cpp	2026-12-17 14:21:05.890811600 -0500
++++ sdk/runtime/app/game_code_linux.cpp	2026-12-20 20:03:34.961381000 -0500
 @@ -0,0 +1,892 @@
 +// app/game_code.cpp for Linux. The recompiled game code is built on the player's PC, so a release carries none of it:
 +// xbe_recomp translates each xbe of GameInfo::images to C++, clang compiles that and links it into <exe>.so, which
@@ -1266,7 +1266,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code_linux.cpp sdk/run
 +}  // namespace app
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_files.cpp sdk/runtime/app/game_files.cpp
 --- up/runtime/app/game_files.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/game_files.cpp	2026-12-17 14:21:05.854609200 -0500
++++ sdk/runtime/app/game_files.cpp	2026-12-20 20:03:34.911374200 -0500
 @@ -1,5 +1,6 @@
  // The game in assets: its files, or a disc image (.iso) with this executable's xbe on it. The xbe must be the one
  // this executable was recompiled from; another release's would run its own data under this code.
@@ -1359,7 +1359,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_files.cpp sdk/runtime/
      return true;
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/handover.cpp sdk/runtime/app/handover.cpp
 --- up/runtime/app/handover.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/handover.cpp	2026-12-17 14:21:05.861210000 -0500
++++ sdk/runtime/app/handover.cpp	2026-12-20 20:03:34.917372800 -0500
 @@ -1,6 +1,7 @@
  // A title may relaunch itself between the front end and a level (a quick reboot on the Xbox, a new process here).
  // The old instance keeps its window up in kernel::Relaunch until this one has presented its first frames, so the
@@ -1399,7 +1399,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/handover.cpp sdk/runtime/ap
  }  // namespace app
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/main.cpp
 --- up/runtime/app/main.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/main.cpp	2026-12-17 14:21:05.866467700 -0500
++++ sdk/runtime/app/main.cpp	2026-12-20 20:03:34.925372100 -0500
 @@ -1,4 +1,6 @@
  // the host: window, message loop, crash dumps; the game is described by app::kGame
 +// Linux: the entry and what the process knows of itself are here too, the window is app/window_linux.cpp's
@@ -1886,7 +1886,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/main.cpp sdk/runtime/app/ma
 +#endif
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/app/settings.cpp
 --- up/runtime/app/settings.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/settings.cpp	2026-12-17 14:21:05.872029600 -0500
++++ sdk/runtime/app/settings.cpp	2026-12-20 20:03:34.938337600 -0500
 @@ -1,11 +1,16 @@
  // the settings file beside the exe
 +#ifdef _WIN32
@@ -1996,7 +1996,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/settings.cpp sdk/runtime/ap
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/splash.cpp sdk/runtime/app/splash.cpp
 --- up/runtime/app/splash.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/app/splash.cpp	2026-12-17 14:21:05.878592900 -0500
++++ sdk/runtime/app/splash.cpp	2026-12-20 20:03:34.948846400 -0500
 @@ -1,6 +1,8 @@
  // The boot splash: GameInfo::splash .bmp or .png beside the exe, centred in a borderless window. The game boots behind
  // it with its window hidden and waits at its first frame until the splash has been up kMinimum, since this boot takes
@@ -2023,7 +2023,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/splash.cpp sdk/runtime/app/
 +#endif
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/system_info.cpp sdk/runtime/app/system_info.cpp
 --- up/runtime/app/system_info.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/app/system_info.cpp	2026-12-17 14:21:05.884357900 -0500
++++ sdk/runtime/app/system_info.cpp	2026-12-20 20:03:34.956847800 -0500
 @@ -1,4 +1,5 @@
  // the log's opening lines: what the game runs on and with which settings
 +#ifdef _WIN32
@@ -2155,7 +2155,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/system_info.cpp sdk/runtime
      LogSettings();
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/ui_sdl_linux.cpp sdk/runtime/app/ui_sdl_linux.cpp
 --- up/runtime/app/ui_sdl_linux.cpp	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/app/ui_sdl_linux.cpp	2026-12-17 14:21:05.905224900 -0500
++++ sdk/runtime/app/ui_sdl_linux.cpp	2026-12-20 20:03:35.002688600 -0500
 @@ -0,0 +1,288 @@
 +// Linux: Dear ImGui's platform side over SDL3, where Windows has imgui_impl_win32 (the bundled imgui_impl_sdl3 is for
 +// an older SDL). The main thread gives it the window's events, the renderer's thread starts the frames; both hold
@@ -2447,7 +2447,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/ui_sdl_linux.cpp sdk/runtim
 +}  // namespace app
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/window_linux.cpp sdk/runtime/app/window_linux.cpp
 --- up/runtime/app/window_linux.cpp	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/app/window_linux.cpp	2026-12-17 14:21:05.902863800 -0500
++++ sdk/runtime/app/window_linux.cpp	2026-12-20 20:03:34.969377800 -0500
 @@ -0,0 +1,403 @@
 +// Linux: the game window and its events through SDL3, where Windows has its window procedure and message loop
 +// (main.cpp). SDL's video and events are the main thread's alone: it creates the window, runs RunEvents and is the
@@ -2854,7 +2854,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/window_linux.cpp sdk/runtim
 +}  // namespace app
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/sdl_audio_linux.cpp sdk/runtime/audio/sdl_audio_linux.cpp
 --- up/runtime/audio/sdl_audio_linux.cpp	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/audio/sdl_audio_linux.cpp	2026-12-17 14:21:05.926696800 -0500
++++ sdk/runtime/audio/sdl_audio_linux.cpp	2026-12-20 20:03:35.035232300 -0500
 @@ -0,0 +1,302 @@
 +// mixer output through SDL audio: the Linux counterpart of xaudio2.cpp, with the same folds, pacing and log lines
 +#include <SDL3/SDL.h>
@@ -3160,7 +3160,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/sdl_audio_linux.cpp sdk/r
 +}  // namespace audio
 diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/audio/xaudio2.cpp
 --- up/runtime/audio/xaudio2.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/audio/xaudio2.cpp	2026-12-17 14:21:05.919493000 -0500
++++ sdk/runtime/audio/xaudio2.cpp	2026-12-20 20:03:35.024999000 -0500
 @@ -6,10 +6,17 @@
  #define NOMINMAX
  #endif
@@ -3285,7 +3285,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/audio/xaudio2.cpp sdk/runtime/a
          xb.pAudioData = reinterpret_cast<const BYTE*>(b);
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/diag.h sdk/runtime/core/diag.h
 --- up/runtime/core/diag.h	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/core/diag.h	2026-12-17 14:21:05.928700200 -0500
++++ sdk/runtime/core/diag.h	2026-12-20 20:03:35.038229600 -0500
 @@ -14,7 +14,11 @@
  // XBE_CAPTURE_DIR: where F3 saves a frame, empty: F3 does not capture
  inline const std::filesystem::path& CaptureDir() {
@@ -3300,7 +3300,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/diag.h sdk/runtime/core/di
      return dir;
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/input.cpp sdk/runtime/core/input.cpp
 --- up/runtime/core/input.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/core/input.cpp	2026-12-17 14:21:05.928700200 -0500
++++ sdk/runtime/core/input.cpp	2026-12-20 20:03:35.047750300 -0500
 @@ -5,6 +5,7 @@
  #include <iterator>
  #include <mutex>
@@ -3443,7 +3443,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/input.cpp sdk/runtime/core
          {SDL_GAMEPAD_BUTTON_SOUTH, 0x1000}, {SDL_GAMEPAD_BUTTON_EAST, 0x2000},
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/input.h sdk/runtime/core/input.h
 --- up/runtime/core/input.h	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/core/input.h	2026-12-17 14:21:05.954798200 -0500
++++ sdk/runtime/core/input.h	2026-12-20 20:03:35.063271500 -0500
 @@ -15,6 +15,8 @@
  uint16_t HeldOnAnyController();  // face buttons as XINPUT_GAMEPAD_A/B/X/Y masks, GameInfo::pad left out
  // the controller on that port, then GameInfo::pad
@@ -3455,7 +3455,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/input.h sdk/runtime/core/i
  }  // namespace input
 diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/log.cpp
 --- up/runtime/core/log.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/core/log.cpp	2026-12-17 14:21:05.939134800 -0500
++++ sdk/runtime/core/log.cpp	2026-12-20 20:03:35.055749800 -0500
 @@ -52,7 +52,12 @@
  const std::string& Path() { return g_path; }
  
@@ -3472,7 +3472,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/core/log.cpp sdk/runtime/core/l
      va_start(ap, fmt);
 diff -ruN --strip-trailing-cr -x .git up/runtime/cpu/dispatch.cpp sdk/runtime/cpu/dispatch.cpp
 --- up/runtime/cpu/dispatch.cpp	2026-12-13 15:50:17.192075100 -0500
-+++ sdk/runtime/cpu/dispatch.cpp	2026-12-17 14:21:05.954798200 -0500
++++ sdk/runtime/cpu/dispatch.cpp	2026-12-20 20:03:35.073163000 -0500
 @@ -1,3 +1,4 @@
 +#ifdef _WIN32
  #ifndef WIN32_LEAN_AND_MEAN
@@ -3573,7 +3573,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/cpu/dispatch.cpp sdk/runtime/cp
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/cpu/x86_ops.h sdk/runtime/cpu/x86_ops.h
 --- up/runtime/cpu/x86_ops.h	2026-12-13 15:50:17.201556900 -0500
-+++ sdk/runtime/cpu/x86_ops.h	2026-12-17 14:21:06.007116800 -0500
++++ sdk/runtime/cpu/x86_ops.h	2026-12-20 20:03:35.085509700 -0500
 @@ -23,7 +23,16 @@
  
  // The recompiled code is built on the player's PC into a DLL beside the executable (app/game_code.cpp). The executable
@@ -3593,7 +3593,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/cpu/x86_ops.h sdk/runtime/cpu/x
  #define X86_WEAK_FUNC(name, impl) __pragma(comment(linker, "/alternatename:" #name "=" #impl))
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend.h sdk/runtime/gpu/backend.h
 --- up/runtime/gpu/backend.h	2026-12-13 15:50:17.203304800 -0500
-+++ sdk/runtime/gpu/backend.h	2026-12-17 14:21:06.017730800 -0500
++++ sdk/runtime/gpu/backend.h	2026-12-20 20:03:35.087536700 -0500
 @@ -31,12 +31,15 @@
                        uint32_t dst_points_va, float src_kx, float src_ky) = 0;
      virtual void Present(const Surface& front) = 0;
@@ -3614,7 +3614,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend.h sdk/runtime/gpu/b
      virtual void SetGamma(const uint8_t* ramp /*3 x 256*/) = 0;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runtime/gpu/backend_common.cpp
 --- up/runtime/gpu/backend_common.cpp	2026-12-13 15:50:17.203304800 -0500
-+++ sdk/runtime/gpu/backend_common.cpp	2026-12-17 14:21:06.017730800 -0500
++++ sdk/runtime/gpu/backend_common.cpp	2026-12-20 20:03:35.096537800 -0500
 @@ -1,17 +1,22 @@
  #include "gpu/backend_common.h"
  
@@ -3845,7 +3845,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.cpp sdk/runt
  }  // namespace gpu
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.h sdk/runtime/gpu/backend_common.h
 --- up/runtime/gpu/backend_common.h	2026-12-13 15:50:17.203304800 -0500
-+++ sdk/runtime/gpu/backend_common.h	2026-12-17 14:21:06.033446200 -0500
++++ sdk/runtime/gpu/backend_common.h	2026-12-20 20:03:35.103796000 -0500
 @@ -1,6 +1,7 @@
  #pragma once
  // What the Direct3D backends share: formats and sizes, guest state read into draw constants and pipeline keys,
@@ -3888,7 +3888,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/backend_common.h sdk/runtim
  }  // namespace gpu
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d3d11.cpp
 --- up/runtime/gpu/d3d11.cpp	2026-12-13 15:50:17.326927500 -0500
-+++ sdk/runtime/gpu/d3d11.cpp	2026-12-17 14:21:06.041260400 -0500
++++ sdk/runtime/gpu/d3d11.cpp	2026-12-20 20:03:35.112468900 -0500
 @@ -241,8 +241,8 @@
                float src_kx, float src_ky) override;
      void Present(const Surface& front) override;
@@ -3996,7 +3996,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d11.cpp sdk/runtime/gpu/d
      return true;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d3d12.cpp
 --- up/runtime/gpu/d3d12.cpp	2026-12-13 15:50:17.326927500 -0500
-+++ sdk/runtime/gpu/d3d12.cpp	2026-12-17 14:21:06.049214000 -0500
++++ sdk/runtime/gpu/d3d12.cpp	2026-12-20 20:03:35.119506800 -0500
 @@ -201,8 +201,8 @@
      void Present(const Surface& front) override;
      void WaitGpuFrame(uint64_t n) override;
@@ -4349,7 +4349,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/d3d12.cpp sdk/runtime/gpu/d
          l.delivered = l.fence[best];
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/dxgi_format.h sdk/runtime/gpu/dxgi_format.h
 --- up/runtime/gpu/dxgi_format.h	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/gpu/dxgi_format.h	2026-12-17 14:21:06.197656800 -0500
++++ sdk/runtime/gpu/dxgi_format.h	2026-12-20 20:03:35.248299100 -0500
 @@ -0,0 +1,43 @@
 +#pragma once
 +// Linux: the DXGI_FORMAT values the renderers' shared code names, numbered as the Windows SDK's dxgiformat.h has them
@@ -4396,7 +4396,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/dxgi_format.h sdk/runtime/g
 +#endif
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu/pass_hlsl.h
 --- up/runtime/gpu/pass_hlsl.h	2026-12-13 15:50:17.208658900 -0500
-+++ sdk/runtime/gpu/pass_hlsl.h	2026-12-17 14:21:06.053159500 -0500
++++ sdk/runtime/gpu/pass_hlsl.h	2026-12-20 20:03:35.132608100 -0500
 @@ -52,7 +52,11 @@
  float4 psmain() : SV_Target { return colour; }
  )";
@@ -4446,7 +4446,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/pass_hlsl.h sdk/runtime/gpu
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/render_thread.cpp sdk/runtime/gpu/render_thread.cpp
 --- up/runtime/gpu/render_thread.cpp	2026-12-13 15:50:17.208658900 -0500
-+++ sdk/runtime/gpu/render_thread.cpp	2026-12-17 14:21:06.069554000 -0500
++++ sdk/runtime/gpu/render_thread.cpp	2026-12-20 20:03:35.140606400 -0500
 @@ -2,6 +2,7 @@
  // takes at call time (state changes, resource headers, indices, rects) and goes on; vertex, texture and surface memory
  // are read when the draw runs, as the console's GPU reads them after the call returns. The XDK's fences, busy checks
@@ -4538,7 +4538,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/render_thread.cpp sdk/runti
  std::unique_ptr<Backend> CreateThreadedBackend(std::unique_ptr<Backend> inner, app::Renderer renderer) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu/shaders.cpp
 --- up/runtime/gpu/shaders.cpp	2026-12-13 15:50:17.209844800 -0500
-+++ sdk/runtime/gpu/shaders.cpp	2026-12-17 14:21:06.076708900 -0500
++++ sdk/runtime/gpu/shaders.cpp	2026-12-20 20:03:35.150526400 -0500
 @@ -221,6 +221,13 @@
      VOut o;
      precise float4 p = oPos;
@@ -4609,7 +4609,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.cpp sdk/runtime/gpu
              else body += F("float4 t%d = float4(1,1,1,1);\n", i);
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/shaders.h
 --- up/runtime/gpu/shaders.h	2026-12-13 15:50:17.209844800 -0500
-+++ sdk/runtime/gpu/shaders.h	2026-12-17 14:21:06.080678100 -0500
++++ sdk/runtime/gpu/shaders.h	2026-12-20 20:03:35.151524700 -0500
 @@ -1,4 +1,5 @@
  #pragma once
 +#include <atomic>
@@ -4667,7 +4667,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/shaders.h sdk/runtime/gpu/s
  // the constant buffer layout both stages share, register b1
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/spirv.cpp sdk/runtime/gpu/spirv.cpp
 --- up/runtime/gpu/spirv.cpp	2026-12-13 15:50:17.211844300 -0500
-+++ sdk/runtime/gpu/spirv.cpp	2026-12-17 14:21:06.096368400 -0500
++++ sdk/runtime/gpu/spirv.cpp	2026-12-20 20:03:35.159474000 -0500
 @@ -1,4 +1,5 @@
  // HLSL to SPIR-V for the Vulkan renderer, with DXC beside the exe
 +#ifdef _WIN32
@@ -4737,7 +4737,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/spirv.cpp sdk/runtime/gpu/s
  }
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/spirv.h sdk/runtime/gpu/spirv.h
 --- up/runtime/gpu/spirv.h	2026-12-13 15:50:17.211844300 -0500
-+++ sdk/runtime/gpu/spirv.h	2026-12-17 14:21:06.101247800 -0500
++++ sdk/runtime/gpu/spirv.h	2026-12-20 20:03:35.165472700 -0500
 @@ -1,5 +1,6 @@
  #pragma once
 -// HLSL to SPIR-V for the Vulkan renderer, with DXC's dxcompiler.dll beside the exe
@@ -4758,7 +4758,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/spirv.h sdk/runtime/gpu/spi
  #include <string>
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/target.h sdk/runtime/gpu/target.h
 --- up/runtime/gpu/target.h	2026-12-13 15:50:17.212845100 -0500
-+++ sdk/runtime/gpu/target.h	2026-12-17 14:21:06.113490900 -0500
++++ sdk/runtime/gpu/target.h	2026-12-20 20:03:35.175471100 -0500
 @@ -1,9 +1,9 @@
  #pragma once
 -#include <dxgiformat.h>
@@ -4773,7 +4773,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/target.h sdk/runtime/gpu/ta
  // what every backend keeps of a console surface it draws into: its console and host size and format, what the CPU
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/texturedumper.cpp sdk/runtime/gpu/texturedumper.cpp
 --- up/runtime/gpu/texturedumper.cpp	2026-12-13 15:50:17.214843800 -0500
-+++ sdk/runtime/gpu/texturedumper.cpp	2026-12-17 14:21:06.144076900 -0500
++++ sdk/runtime/gpu/texturedumper.cpp	2026-12-20 20:03:35.192739400 -0500
 @@ -1,5 +1,6 @@
  #include "gpu/texturedumper.h"
  
@@ -5097,7 +5097,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/texturedumper.cpp sdk/runti
  bool UpdatePackFiles() {
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/texturedumper.h sdk/runtime/gpu/texturedumper.h
 --- up/runtime/gpu/texturedumper.h	2026-12-13 15:50:17.215555400 -0500
-+++ sdk/runtime/gpu/texturedumper.h	2026-12-17 14:21:06.150091600 -0500
++++ sdk/runtime/gpu/texturedumper.h	2026-12-20 20:03:35.199746100 -0500
 @@ -2,8 +2,7 @@
  #include <cstdint>
  #include <vector>
@@ -5110,7 +5110,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/texturedumper.h sdk/runtime
  // Texture packs and texture dumps. A console texture is named by a hash of its level 0 bytes, size and format; an
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vertex.cpp sdk/runtime/gpu/vertex.cpp
 --- up/runtime/gpu/vertex.cpp	2026-12-13 15:50:17.215555400 -0500
-+++ sdk/runtime/gpu/vertex.cpp	2026-12-17 14:21:06.156333700 -0500
++++ sdk/runtime/gpu/vertex.cpp	2026-12-20 20:03:35.205747400 -0500
 @@ -3,9 +3,8 @@
  #include <algorithm>
  #include <cstring>
@@ -5124,7 +5124,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vertex.cpp sdk/runtime/gpu/
  namespace gpu {
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/vulkan.cpp
 --- up/runtime/gpu/vulkan.cpp	2026-12-13 15:50:17.326927500 -0500
-+++ sdk/runtime/gpu/vulkan.cpp	2026-12-17 14:21:06.172146400 -0500
++++ sdk/runtime/gpu/vulkan.cpp	2026-12-20 20:03:35.217159400 -0500
 @@ -20,7 +20,13 @@
  
  #include <imgui.h>
@@ -5455,7 +5455,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan.cpp sdk/runtime/gpu/
      return true;
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan_api.cpp sdk/runtime/gpu/vulkan_api.cpp
 --- up/runtime/gpu/vulkan_api.cpp	2026-12-13 15:50:17.218829800 -0500
-+++ sdk/runtime/gpu/vulkan_api.cpp	2026-12-17 14:21:06.176875500 -0500
++++ sdk/runtime/gpu/vulkan_api.cpp	2026-12-20 20:03:35.225025700 -0500
 @@ -1,5 +1,9 @@
  #include "gpu/vulkan_api.h"
  
@@ -5488,7 +5488,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan_api.cpp sdk/runtime/
  #define VK_LOAD_GLOBAL(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(nullptr, #name));
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan_api.h sdk/runtime/gpu/vulkan_api.h
 --- up/runtime/gpu/vulkan_api.h	2026-12-13 15:50:17.326927500 -0500
-+++ sdk/runtime/gpu/vulkan_api.h	2026-12-17 14:21:06.187963400 -0500
++++ sdk/runtime/gpu/vulkan_api.h	2026-12-20 20:03:35.233039600 -0500
 @@ -1,5 +1,7 @@
  #pragma once
 -// Vulkan through vulkan-1.dll, loaded at run time: a PC without it still starts on Direct3D
@@ -5547,7 +5547,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/vulkan_api.h sdk/runtime/gp
  // the name of the first function the driver lacks, null when it has them all
 diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/win_types.h sdk/runtime/gpu/win_types.h
 --- up/runtime/gpu/win_types.h	1969-12-31 19:00:00.000000000 -0500
-+++ sdk/runtime/gpu/win_types.h	2026-12-17 14:21:06.190792300 -0500
++++ sdk/runtime/gpu/win_types.h	2026-12-20 20:03:35.241037300 -0500
 @@ -0,0 +1,105 @@
 +#pragma once
 +// Linux: the few Windows and Direct3D names the renderers' shared code and the Vulkan renderer are written with,
@@ -5656,7 +5656,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/gpu/win_types.h sdk/runtime/gpu
 +#endif
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/boot.cpp sdk/runtime/kernel/boot.cpp
 --- up/runtime/kernel/boot.cpp	2026-12-13 15:50:17.219830600 -0500
-+++ sdk/runtime/kernel/boot.cpp	2026-12-17 14:21:06.203818700 -0500
++++ sdk/runtime/kernel/boot.cpp	2026-12-20 20:03:35.256813100 -0500
 @@ -6,6 +6,7 @@
  #include "app/app.h"
  #include "kernel/kernel.h"
@@ -5787,7 +5787,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/boot.cpp sdk/runtime/ker
      LOGR("Exit (%d)", code);
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/disc.cpp sdk/runtime/kernel/disc.cpp
 --- up/runtime/kernel/disc.cpp	2026-12-13 15:50:17.221039300 -0500
-+++ sdk/runtime/kernel/disc.cpp	2026-12-17 14:21:06.219628900 -0500
++++ sdk/runtime/kernel/disc.cpp	2026-12-20 20:03:35.275915500 -0500
 @@ -4,6 +4,7 @@
  #include <cctype>
  #include <cstring>
@@ -5854,7 +5854,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/disc.cpp sdk/runtime/ker
          return false;
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/kernel/files.cpp
 --- up/runtime/kernel/files.cpp	2026-12-13 15:50:17.222545000 -0500
-+++ sdk/runtime/kernel/files.cpp	2026-12-17 14:21:06.239482100 -0500
++++ sdk/runtime/kernel/files.cpp	2026-12-20 20:03:35.296916900 -0500
 @@ -37,7 +37,9 @@
      return out;
  }
@@ -5940,7 +5940,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/files.cpp sdk/runtime/ke
          f->disc_entries.clear();
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/memory.cpp sdk/runtime/kernel/memory.cpp
 --- up/runtime/kernel/memory.cpp	2026-12-13 15:50:17.224052400 -0500
-+++ sdk/runtime/kernel/memory.cpp	2026-12-17 14:21:06.257216300 -0500
++++ sdk/runtime/kernel/memory.cpp	2026-12-20 20:03:35.299917200 -0500
 @@ -8,8 +8,13 @@
  
  #include "core/log.h"
@@ -6022,7 +6022,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/memory.cpp sdk/runtime/k
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/threads.cpp sdk/runtime/kernel/threads.cpp
 --- up/runtime/kernel/threads.cpp	2026-12-13 15:50:17.224052400 -0500
-+++ sdk/runtime/kernel/threads.cpp	2026-12-17 14:21:06.290846800 -0500
++++ sdk/runtime/kernel/threads.cpp	2026-12-20 20:03:35.333111600 -0500
 @@ -6,8 +6,12 @@
  
  #include "kernel/kernel.h"
@@ -6105,7 +6105,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/threads.cpp sdk/runtime/
  void Resume(Thread& t) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/xboxkrnl.cpp sdk/runtime/kernel/xboxkrnl.cpp
 --- up/runtime/kernel/xboxkrnl.cpp	2026-12-13 15:50:17.224052400 -0500
-+++ sdk/runtime/kernel/xboxkrnl.cpp	2026-12-17 14:21:06.304725600 -0500
++++ sdk/runtime/kernel/xboxkrnl.cpp	2026-12-20 20:03:35.342993300 -0500
 @@ -1240,7 +1240,7 @@
      uint32_t index = a[0], type_out = a[1], value = a[2], len = a[3], result_len = a[4];
      uint32_t v = 0;
@@ -6126,7 +6126,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/kernel/xboxkrnl.cpp sdk/runtime
              W32(value + 0x58, 0x00400100);            // factory video standard
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3d8.cpp
 --- up/runtime/xdk/d3d8.cpp	2026-12-13 15:50:17.230476400 -0500
-+++ sdk/runtime/xdk/d3d8.cpp	2026-12-17 14:21:06.332989900 -0500
++++ sdk/runtime/xdk/d3d8.cpp	2026-12-20 20:03:35.359319900 -0500
 @@ -1,5 +1,6 @@
  // Direct3D 8 (XDK 4831, 5659 and 5849) entry points the title calls, implemented on the host renderer.
  // Resource creation, locking and the XG helpers stay recompiled: they only manage memory.
@@ -6194,7 +6194,28 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
      }
  }
  HLE_STDCALL(D3DResource_BlockUntilNotBusy, 1) {
-@@ -1460,6 +1475,24 @@
+@@ -506,10 +521,19 @@
+     std::lock_guard<std::recursive_mutex> lock(g_lock);
+     return ScratchPush();
+ }
++// (minimum, requested) in bytes. local change (Jade Empire port): the caller writes that much at the returned address
++// without another check (a title's inline vertex arrays, hundreds of kilobytes for a large particle effect), so the
++// scratch buffer grows to hold it. Handing back the default 64 KB had the title write on over the allocation after it.
+ HLE_STDCALL(D3D_MakeRequestedSpace, 2) {
+     LOG_FIRST(16, "d3d: MakeRequestedSpace from %08X", R32(ctx.esp));
+     std::lock_guard<std::recursive_mutex> lock(g_lock);
+-    return ScratchPush();
++    uint32_t bytes = std::max(a[0], a[1]);
++    if (bytes > 0x4000000) {  // no caller asks for 64 MB: a register that is not the size
++        LOG_FIRST(8, "d3d: MakeRequestedSpace of %u bytes from %08X is not believed", bytes, R32(ctx.esp));
++        bytes = 0;
++    }
++    if (bytes + 0x1FFF > g_scratch_size) LOG_FIRST(8, "d3d: command space grows to hold %u bytes", bytes);
++    return ScratchPush(bytes);
+ }
+ 
+ HLE_STDCALL(D3DDevice_BlockUntilVerticalBlank, 0) {
+@@ -1460,6 +1484,24 @@
      // vertex array offsets and formats, then index elements and draw arrays up to the inline array
      constexpr uint32_t kArrayOffsets = 0x1720, kArrayFormatsEnd = 0x17A0, kArrayDraws = 0x1800;
      static std::vector<uint32_t> vertices;
@@ -6219,7 +6240,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
      uint32_t prim = 0;
      for (uint32_t p = begin; begin && p + 4 <= end;) {
          // count in bits 18 to 28, bit 30 keeps the method for every value
-@@ -1475,10 +1508,30 @@
+@@ -1475,10 +1517,30 @@
              if (m == kInlineArray) {
                  if (prim) vertices.push_back(v);
              } else if (m == kBeginEnd) {
@@ -6253,7 +6274,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/d3d8.cpp sdk/runtime/xdk/d3
              } else if (!ApplyConstant(m, v) && !ApplyImmediate(m, v) && m >> 2 < g_state.simple.size()) {
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/dsound.cpp
 --- up/runtime/xdk/dsound.cpp	2026-12-13 15:50:17.230476400 -0500
-+++ sdk/runtime/xdk/dsound.cpp	2026-12-17 14:21:06.346423100 -0500
++++ sdk/runtime/xdk/dsound.cpp	2026-12-20 20:03:35.375300900 -0500
 @@ -230,6 +230,8 @@
      float volume = 1, headroom = 1;
      // DS3DVOICEDATA from the title's own 3D pass (XACT), used instead of the voice's 3D parameters when on
@@ -6329,7 +6350,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsound.cpp sdk/runtime/xdk/
      return 0;
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsp_image.h sdk/runtime/xdk/dsp_image.h
 --- up/runtime/xdk/dsp_image.h	2026-12-13 15:50:17.230476400 -0500
-+++ sdk/runtime/xdk/dsp_image.h	2026-12-17 14:21:06.360271300 -0500
++++ sdk/runtime/xdk/dsp_image.h	2026-12-20 20:03:35.386973000 -0500
 @@ -1,4 +1,5 @@
  #pragma once
 +#include <cstddef>  // local change (Jade Empire port): size_t, which older standard libraries do not bring with cstdint
@@ -6338,7 +6359,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/dsp_image.h sdk/runtime/xdk
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/xnet.cpp sdk/runtime/xdk/xnet.cpp
 --- up/runtime/xdk/xnet.cpp	2026-12-13 15:50:17.230476400 -0500
-+++ sdk/runtime/xdk/xnet.cpp	2026-12-17 14:21:06.388000400 -0500
++++ sdk/runtime/xdk/xnet.cpp	2026-12-20 20:03:35.404992500 -0500
 @@ -8,6 +8,9 @@
  // that have reached it. With one peer (co-op) a LAN address in an XNADDR, which only means something on its
  // owner's LAN, stands for the peer's public one: the join address on the client, the address its packets come
@@ -7075,7 +7096,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/xdk/xnet.cpp sdk/runtime/xdk/xn
          if (e != WSAEWOULDBLOCK || k.nonblocking) return Fail(e);
 diff -ruN --strip-trailing-cr -x .git up/tools/recomp/codegen_emit.cpp sdk/tools/recomp/codegen_emit.cpp
 --- up/tools/recomp/codegen_emit.cpp	2026-12-13 15:50:17.250272500 -0500
-+++ sdk/tools/recomp/codegen_emit.cpp	2026-12-17 14:21:06.520487900 -0500
++++ sdk/tools/recomp/codegen_emit.cpp	2026-12-20 20:03:35.535845100 -0500
 @@ -254,11 +254,13 @@
      WriteIfChanged(out_ / "x86_recomp_shared.h", shared);
  
