@@ -26,7 +26,7 @@
 #include "imgui.h"
 
 // The release this source is, first in every log so a report says what it came from. Set it with each release.
-constexpr char kJadeVersion[] = "0.6.3";
+constexpr char kJadeVersion[] = "0.6.4";
 
 #ifndef _WIN32
 // Linux: the runtime hands GameInfo::message its key presses in Windows' terms (app.h)
