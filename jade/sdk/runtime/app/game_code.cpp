@@ -425,9 +425,12 @@ bool Link(const Target& target, Processes& run) {
 
 bool Build(std::vector<Target>& targets) {
     Processes run;
-    // local change (Jade Empire port): the old stamp goes first, so a build cut short never passes for a finished one
+    // local change (Jade Empire port): the old DLL goes first and then its stamp, so a build cut short never passes for
+    // a finished one: a DLL without a stamp can look current
     for (const Target& target : targets) {
         std::error_code ec;
+        fs::remove(CodeDll(*target.image), ec);
+        if (ec) continue;  // in use: its old stamp still says it is out of date
         fs::remove(StampFile(*target.image), ec);
     }
     if (!Translate(targets, run)) return false;
@@ -767,6 +770,18 @@ std::string Utf8(const std::wstring& text) {
     return out;
 }
 
+// local change (Jade Empire port): Current passes a DLL without a stamp (build.bat's), but a launcher looks for the
+// stamp to see that setup is done
+void WriteMissingStamps(const GameFiles& game, const std::vector<Image>& images) {
+    for (const Image& image : images) {
+        Target target{&image};
+        std::error_code ec;
+        if (fs::exists(StampFile(image), ec) || !ReadXbe(game, image.xbe.c_str(), target.xbe)) continue;
+        if (StampFor(image, target.xbe, target.stamp) && Current(target))
+            std::ofstream(StampFile(image)) << target.stamp << "\n";
+    }
+}
+
 bool BuildSilently(std::vector<Target>& targets) {
     if (std::wstring blocker = Blocker(targets); !blocker.empty()) {
         Say(Utf8(blocker));
@@ -817,8 +832,12 @@ int PrepareOnly(const GameFiles& game) {
     std::vector<Target> stale = StaleTargets(game, images);
     for (const Target& target : stale) LOGR("Game code: building %ls.dll", target.image->exe.c_str());
     bool built = true;
-    if (stale.empty()) Say("progress 1 Already built");
-    else built = BuildSilently(stale);
+    if (stale.empty()) {
+        WriteMissingStamps(game, images);
+        Say("progress 1 Already built");
+    } else {
+        built = BuildSilently(stale);
+    }
     ReleaseMutex(lock);
     CloseHandle(lock);
     logx::Flush();

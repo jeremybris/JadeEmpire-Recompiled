@@ -247,7 +247,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/app.h sdk/runtime/app/app.h
  
 diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/app/game_code.cpp
 --- up/runtime/app/game_code.cpp	2026-12-13 15:50:17.189327100 -0500
-+++ sdk/runtime/app/game_code.cpp	2026-12-20 20:03:34.906370800 -0500
++++ sdk/runtime/app/game_code.cpp	2026-12-23 18:02:08.210010100 -0500
 @@ -2,6 +2,8 @@
  // xbe of GameInfo::images to C++, clang compiles that and lld links it into <exe>.dll beside the executables, all from
  // the compiler folder. The first start does this behind a progress window. Finished objects are kept, so a closed window
@@ -277,19 +277,22 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/a
  
  // keeps the failed step for the message the player sees; false, to return
  bool RecordFailure(const std::wstring& what) {
-@@ -420,6 +425,11 @@
+@@ -420,6 +425,14 @@
  
  bool Build(std::vector<Target>& targets) {
      Processes run;
-+    // local change (Jade Empire port): the old stamp goes first, so a build cut short never passes for a finished one
++    // local change (Jade Empire port): the old DLL goes first and then its stamp, so a build cut short never passes for
++    // a finished one: a DLL without a stamp can look current
 +    for (const Target& target : targets) {
 +        std::error_code ec;
++        fs::remove(CodeDll(*target.image), ec);
++        if (ec) continue;  // in use: its old stamp still says it is out of date
 +        fs::remove(StampFile(*target.image), ec);
 +    }
      if (!Translate(targets, run)) return false;
      std::vector<Job> jobs;
      for (const Target& target : targets) AddJobs(*target.image, jobs);
-@@ -749,8 +759,72 @@
+@@ -749,8 +762,88 @@
      return ok && g_start;
  }
  
@@ -299,6 +302,18 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/a
 +    std::string out(size_t(length), '\0');
 +    WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), out.data(), length, nullptr, nullptr);
 +    return out;
++}
++
++// local change (Jade Empire port): Current passes a DLL without a stamp (build.bat's), but a launcher looks for the
++// stamp to see that setup is done
++void WriteMissingStamps(const GameFiles& game, const std::vector<Image>& images) {
++    for (const Image& image : images) {
++        Target target{&image};
++        std::error_code ec;
++        if (fs::exists(StampFile(image), ec) || !ReadXbe(game, image.xbe.c_str(), target.xbe)) continue;
++        if (StampFor(image, target.xbe, target.stamp) && Current(target))
++            std::ofstream(StampFile(image)) << target.stamp << "\n";
++    }
 +}
 +
 +bool BuildSilently(std::vector<Target>& targets) {
@@ -351,8 +366,12 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/a
 +    std::vector<Target> stale = StaleTargets(game, images);
 +    for (const Target& target : stale) LOGR("Game code: building %ls.dll", target.image->exe.c_str());
 +    bool built = true;
-+    if (stale.empty()) Say("progress 1 Already built");
-+    else built = BuildSilently(stale);
++    if (stale.empty()) {
++        WriteMissingStamps(game, images);
++        Say("progress 1 Already built");
++    } else {
++        built = BuildSilently(stale);
++    }
 +    ReleaseMutex(lock);
 +    CloseHandle(lock);
 +    logx::Flush();
@@ -362,7 +381,7 @@ diff -ruN --strip-trailing-cr -x .git up/runtime/app/game_code.cpp sdk/runtime/a
  bool PrepareGameCode(const GameFiles& game) {
      // one build at a time: a second copy of the game started meanwhile waits for it, then finds the DLL current
      std::wstring mutex_name = std::wstring(kGame.name) + L"-GameCode";
-@@ -771,3 +845,5 @@
+@@ -771,3 +864,5 @@
  }
  
  }  // namespace app
