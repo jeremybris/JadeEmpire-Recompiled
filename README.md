@@ -5,7 +5,7 @@ recompiling the game's executable with [Xbox XBE Recomp](https://github.com/TGP4
 
 https://ko-fi.com/jeremyb
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/jadeempire-recompiled"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 > **You need your own copy of the game.** This repository contains no game code, no game data and no executable.
 > The installer builds the port on your PC from a disc image that you provide.
