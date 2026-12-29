@@ -30,7 +30,7 @@ foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Cop
 # build in the same folder left there
 Get-ChildItem (Join-Path $root 'compiler') | Where-Object { $_.Name -notin 'work', 'llvm', 'xbe_recomp' -and $_.Extension -ne '.dll' } |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $stage 'compiler') -Recurse }
-foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') { Copy-Item (Join-Path $crt.FullName $dll) (Join-Path $stage 'compiler') }
+foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item (Join-Path $crt.FullName $dll) (Join-Path $stage 'compiler') }
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 Copy-Item (Join-Path $root 'jade\sdk\THIRD_PARTY.txt'), (Join-Path $root 'jade\sdk\LICENSE') (Join-Path $stage 'compiler')
 Copy-Item (Join-Path $root 'docs\README-release.txt') (Join-Path $stage 'README.txt')
